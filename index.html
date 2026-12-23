@@ -348,17 +348,18 @@ function renderBroodje(){
   $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" onclick="pick('${i}')"><svg viewBox="36 -3 228 30" width="56" height="15" style="vertical-align:middle">${laagSVG(i,0)}</svg> ${esc(i)}</button>`).join('');
   $('broodje-svg').innerHTML = broodjeSVG(sel);
   $('gekozen').textContent = sel.length ? 'Op het broodje (van onder naar boven): ' + sel.join(', ') : 'Nog niets op het broodje';
-  $('teller').textContent = 'Broodjes klaar: ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES;
+  $('teller').textContent = 'Goede broodjes: ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES;
 }
 function klaarBroodje(){
   const ok = sel.length === order.length && sel.every((x, i) => x === order[i]);
   send({t:'broodje', ok, bestelling: order.join(', '), gekozen: sel.join(', ') || 'niets'});
-  broodjesKlaar++;
+  if (ok) broodjesKlaar++;
   newOrder();
-  const stand = broodjesKlaar < MIN_BROODJES
-    ? 'Broodje ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES + ' klaar. Hier is je volgende bestelling!'
-    : 'Je hebt de minimum van ' + MIN_BROODJES + ' broodjes gehaald (' + broodjesKlaar + '). Je mag doorgaan tot Kevin stopt.';
-  $('res').textContent = (ok ? 'Goed gedaan! ' : 'Net niet helemaal goed. ') + stand;
+  let stand;
+  if (!ok) stand = 'Net niet goed, dit broodje telt niet mee. Hier is je volgende bestelling!';
+  else if (broodjesKlaar < MIN_BROODJES) stand = 'Goed gedaan! Goed broodje ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES + '. Hier is je volgende bestelling!';
+  else stand = 'Goed gedaan! Je hebt de minimum van ' + MIN_BROODJES + ' goede broodjes gehaald (' + broodjesKlaar + '). Je mag doorgaan tot Kevin stopt.';
+  $('res').textContent = stand;
 }
 
 /* ===== 2. Zoektocht ===== */
