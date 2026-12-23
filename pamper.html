@@ -107,6 +107,8 @@
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const svg = $('s');
+const INAPP = new URLSearchParams(location.search).has('app') && window.parent !== window;
+const meld = bericht => { if (INAPP) window.parent.postMessage(bericht, location.origin); };
 const TIJDEN = [60, 50, 42, 36];
 let level = 1, rest = 60, max = 60, fase = 'wacht', chaos = null, klok = null;
 let drag = null, tapes = [false, false], vegen = [], poeder = 0, chaosPlan = [], ctijd = null, houd = 0, tikken = 0, talkStart = 0;
@@ -375,7 +377,7 @@ function eindChaos(ok){
   $('fx').innerHTML = ''; svg.classList.remove('wild'); $('hud').classList.remove('alarm');
   $('babyG').style.transform = ''; $('luierlaag').style.transform = '';
   gezicht('lach');
-  if (ok) goed(); else { fout(); rest = Math.max(1, rest - 5); toonTijd(); }
+  if (ok) goed(); else { fout(); if (INAPP) meld({t:'straf'}); else { rest = Math.max(1, rest - 5); toonTijd(); } }
   zeg((ok ? '' : 'Te laat: 5 seconden straf. ') + (TEKST[fase] || ''));
   teken();
 }
@@ -396,6 +398,7 @@ function start(){
   const soorten = ['plas','talk','trap'].sort(() => Math.random() - .5);
   chaosPlan = [{na:.22, s:soorten[0]}, {na:.55, s:soorten[1]}];
   if (level > 1) chaosPlan.push({na:.75, s:soorten[2]});
+  if (INAPP){ chaosPlan = []; return; }   // in de app sturen de klok en de chaos vanuit de regie
   let vorige = Date.now();
   klok = setInterval(() => {
     const nu = Date.now(); rest -= (nu - vorige) / 1000; vorige = nu;
@@ -405,21 +408,23 @@ function start(){
     if (!chaos && rest < max * .25) gezicht('huil');
   }, 200);
 }
+let eindTimer = null;
 function einde(titel, tekst, knop){
-  setTimeout(() => {
+  eindTimer = setTimeout(() => {
     html('start', `<h1>${titel}</h1><p>${tekst}</p><button id="startknop">${knop}</button>`);
     $('startknop').onclick = start;
     $('start').style.display = 'flex';
   }, 1800);
 }
 function gelukt(){
-  clearInterval(klok); naar('klaar'); gezicht('blij'); zeg('Gelukt! Wat een blije baby!');
+  clearInterval(klok); naar('klaar'); gezicht('blij'); zeg(INAPP ? 'Gelukt! Kevin telt het.' : 'Gelukt! Wat een blije baby!');
   [0, 1, 2, 3, 4, 5].forEach(i => setTimeout(() => {
     const h = el('text', {x:110 + Math.random() * 180, y:230 + Math.random() * 80, 'font-size':34, class:'hart'}, $('fx'));
     h.textContent = '❤️';
   }, i * 180));
   [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => toon(f, .25), i * 130));
   const gebruikt = Math.round(max - rest);
+  if (INAPP){ meld({t:'klaar'}); return; }
   level++;
   einde('🎉 Gelukt!', `Luier verschoond in <b>${gebruikt} seconden</b>.<br>De volgende keer is de baby nog ongeduldiger.`, 'Volgende luier');
 }
@@ -427,6 +432,7 @@ function verloren(){
   clearInterval(klok); clearInterval(ctijd); chaos = null; drag = null; fase = 'wacht';
   svg.classList.remove('wild'); $('babyG').style.transform = ''; $('luierlaag').style.transform = '';
   $('fx').innerHTML = ''; gezicht('huil'); zeg('De tijd is om!'); fout();
+  if (INAPP) return;
   einde('😭 Te laat!', 'De huilmeter is ontploft. Probeer het opnieuw.', 'Opnieuw');
 }
 function wolkje(x, y){
@@ -437,6 +443,28 @@ function wolkje(x, y){
 }
 $('startknop').onclick = start;
 gezicht('lach'); teken();
+
+/* ---------- binnen de Secret Santa-app: berichten van de regie ---------- */
+if (INAPP){
+  $('start').style.display = 'none';
+  zeg('Wacht op de start…');
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent) return;
+    const m = e.data || {};
+    if (m.t === 'start'){
+      clearTimeout(eindTimer); clearInterval(ctijd); level = 1;
+      start();
+      rest = m.rest; max = Math.max(60, rest); toonTijd();
+    }
+    if (m.t === 'tick' && fase !== 'klaar'){
+      rest = m.rest; toonTijd();
+      if (rest <= 0 && fase !== 'wacht') verloren();
+      else if (!chaos && fase !== 'wacht' && rest < max * .25) gezicht('huil');
+    }
+    if (m.t === 'effect') startChaos({talkpoeder:'talk', plas:'plas', beweeg:'trap'}[m.e]);
+    if (m.t === 'stop'){ clearInterval(ctijd); chaos = null; drag = null; fase = 'wacht'; svg.classList.remove('wild'); $('hud').classList.remove('alarm'); $('fx').innerHTML = ''; }
+  });
+}
 </script>
 </body>
 </html>
