@@ -34,6 +34,8 @@
   #chaos.plas{background:rgba(255,230,80,.9);color:#2a2420}
   #chaos.beweeg{background:rgba(179,38,46,.9);animation:shake .25s infinite}
   @keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(5px,-5px)}50%{transform:translate(-5px,5px)}75%{transform:translate(4px,4px)}100%{transform:translate(0,0)}}
+  @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+  .laag{animation:drop .35s ease-out}
 </style>
 </head>
 <body>
@@ -52,10 +54,13 @@
     <div class="muted">Bestelling:</div>
     <div id="bestelling" style="font-size:20px;font-weight:700;margin-top:4px"></div>
   </div>
+  <div class="card center">
+    <div id="broodje-svg" style="max-width:300px;margin:0 auto"></div>
+    <div class="muted" id="gekozen">Nog niets op het broodje</div>
+  </div>
   <div class="card">
-    <div class="muted">Kies de ingrediënten (in het broodje):</div>
+    <div class="muted">Tik om een ingrediënt op of af te halen:</div>
     <div id="ingr"></div>
-    <div class="muted" style="margin-top:8px">Jouw broodje: <span id="gekozen">niets</span></div>
   </div>
   <button class="gold" onclick="klaarBroodje()">Broodje klaar</button>
   <p id="res" class="center" style="font-weight:700"></p>
@@ -141,7 +146,7 @@ let stream = null;
 let rest = 60;
 let pamperDone = false;
 let order = [];
-let sel = new Set();
+let sel = [];
 let zoekItems = [];
 let zoekStatus = {};
 let chaosT = null;
@@ -218,22 +223,57 @@ function start(m){
 }
 
 /* ===== 1. Broodjesrush ===== */
+const KLEUR = {
+  'achterham':'#E9A3A0','jong belegen kaas':'#F5C542','roombrie':'#FFF3D6','kipfilet':'#E3B778',
+  'eiersalade':'#F4E3A1','tonijnsalade':'#C9B8A8','komkommer':'#6FAE4E','tomaat':'#E0503A',
+  'filet americain':'#B5533C','rundvleessalade':'#9E4A3B'
+};
+const DECOR = {
+  'jong belegen kaas':'#E0A820','tomaat':'#F6A090','komkommer':'#B8DB8E','eiersalade':'#FFFBE8',
+  'tonijnsalade':'#A8968A','filet americain':'#8E3A2A','rundvleessalade':'#7A3328','achterham':'#C97A78',
+  'kipfilet':'#C69553','roombrie':'#E8D7A8'
+};
+function broodjeSVG(list){
+  let y = 288, lagen = '';
+  list.forEach((ing, n) => {
+    y -= 24;
+    const c = KLEUR[ing] || '#ccc', d = DECOR[ing] || '#999';
+    let dots = '';
+    for (let k = 0; k < 7; k++){
+      const x = 58 + k * 28 + (n % 2) * 8;
+      dots += `<circle cx="${x}" cy="${y + 11}" r="3" fill="${d}"/>`;
+    }
+    lagen += `<g class="laag"><rect x="38" y="${y}" width="224" height="24" rx="8" fill="${c}"/>${dots}</g>`;
+  });
+  const top = y - 44;
+  return `<svg viewBox="0 0 300 340" width="100%" role="img"><title>Broodje</title>${lagen}`
+    + `<path d="M36 ${top + 44} Q36 ${top} 150 ${top} Q264 ${top} 264 ${top + 44} Z" fill="#E8B56B"/>`
+    + `<ellipse cx="110" cy="${top + 14}" rx="4" ry="2.5" fill="#FFF7E0"/><ellipse cx="150" cy="${top + 10}" rx="4" ry="2.5" fill="#FFF7E0"/><ellipse cx="190" cy="${top + 16}" rx="4" ry="2.5" fill="#FFF7E0"/>`
+    + `<rect x="34" y="288" width="232" height="26" rx="10" fill="#D9A05B"/></svg>`;
+}
 function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 function newOrder(){
   order = shuffle(INGR).slice(0, 3);
-  sel = new Set();
+  sel = [];
   $('res').textContent = '';
   renderBroodje();
+  send({t:'broodje-bestelling', bestelling: order.join(', ')});
 }
-function pick(i){ sel.has(i) ? sel.delete(i) : sel.add(i); renderBroodje(); }
+function pick(i){
+  const idx = sel.indexOf(i);
+  if (idx >= 0){ sel.splice(idx, 1); send({t:'broodje-actie', actie:'-', ingredient:i, lijst:[...sel]}); }
+  else { sel.push(i); send({t:'broodje-actie', actie:'+', ingredient:i, lijst:[...sel]}); }
+  renderBroodje();
+}
 function renderBroodje(){
   $('bestelling').textContent = order.join(' + ');
-  $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.has(i)?'on':''}" onclick="pick('${i}')">${esc(i)}</button>`).join('');
-  $('gekozen').textContent = sel.size ? [...sel].join(', ') : 'niets';
+  $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" style="border-left:8px solid ${KLEUR[i]}" onclick="pick('${i}')">${esc(i)}</button>`).join('');
+  $('broodje-svg').innerHTML = broodjeSVG(sel);
+  $('gekozen').textContent = sel.length ? sel.join(', ') : 'Nog niets op het broodje';
 }
 function klaarBroodje(){
-  const ok = sel.size === order.length && order.every(i => sel.has(i));
-  send({t:'broodje', ok, bestelling: order.join(', '), gekozen: [...sel].join(', ') || 'niets'});
+  const ok = sel.length === order.length && order.every(i => sel.includes(i));
+  send({t:'broodje', ok, bestelling: order.join(', '), gekozen: sel.join(', ') || 'niets'});
   $('res').textContent = ok ? 'Goed gedaan! Wacht op de volgende opdracht.' : 'Net niet helemaal goed. Wacht op de volgende opdracht.';
 }
 

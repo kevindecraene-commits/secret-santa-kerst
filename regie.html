@@ -36,6 +36,7 @@
   .log{max-height:220px;overflow:auto;font-size:13px;color:var(--muted);margin:0;padding-left:0;list-style:none}
   .log li{padding:3px 0;border-bottom:1px dotted var(--line)}
   .fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .laag{}
   .fotos img{width:100%;border-radius:10px;display:block}
   .chip{display:inline-block;background:var(--cream);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px;font-size:13px}
   #qr{margin:6px 0}
@@ -56,6 +57,7 @@
     <div class="row"><span class="name">Goed</span><span id="bro-goed">0</span></div>
     <div class="row"><span class="name">Fout</span><span id="bro-fout">0</span></div>
     <p class="hint" style="margin-top:10px">Voorstellen van gasten voor de zoektocht (verschijnen zolang Kelly de broodjes maakt):</p>
+    <div id="bro-live" style="margin-top:8px"></div>
     <div id="voorstellen"></div>
   </section>
 
@@ -182,7 +184,7 @@ const uid = () => Date.now() + '' + Math.floor(Math.random()*1000);
 
 function fresh(){
   return {
-    bro: {goed: 0, fout: 0},
+    bro: {goed: 0, fout: 0, order: '', live: []},
     zoek: [{naam:'kerstbal', ok:null, getoond:false}, {naam:'rode sok', ok:null, getoond:false}, {naam:'iets dat glinstert', ok:null, getoond:false}],
     bekken: [],
     pamper: {klaar: false, rest: 60, trig: []},
@@ -229,6 +231,12 @@ luister(TOPIC_GAST, 'gast');
 
 function handleKelly(m){
   switch (m.t){
+    case 'broodje-bestelling':
+      S.bro.order = m.bestelling; S.bro.live = [];
+      return commit('Kelly krijgt bestelling: ' + m.bestelling);
+    case 'broodje-actie':
+      S.bro.live = m.lijst || [];
+      return commit('Kelly ' + (m.actie === '+' ? 'legt ' : 'haalt ') + m.ingredient + (m.actie === '+' ? ' op' : ' weg van') + ' het broodje');
     case 'broodje':
       if (m.ok) S.bro.goed++; else S.bro.fout++;
       return commit('Broodje ' + (m.ok ? 'goed' : 'fout') + ': ' + m.gekozen + ' (bestelling: ' + m.bestelling + ')');
@@ -414,6 +422,34 @@ function renderAntwoorden(){
       <div>${scale(10, a.punten, v => `data-act="op-punten" data-id="${a.id}" data-v="${v}"`)}</div>
     </div>`).join('') || '<p class="hint">Nog geen antwoorden.</p>';
 }
+const KLEUR = {
+  'achterham':'#E9A3A0','jong belegen kaas':'#F5C542','roombrie':'#FFF3D6','kipfilet':'#E3B778',
+  'eiersalade':'#F4E3A1','tonijnsalade':'#C9B8A8','komkommer':'#6FAE4E','tomaat':'#E0503A',
+  'filet americain':'#B5533C','rundvleessalade':'#9E4A3B'
+};
+const DECOR = {
+  'jong belegen kaas':'#E0A820','tomaat':'#F6A090','komkommer':'#B8DB8E','eiersalade':'#FFFBE8',
+  'tonijnsalade':'#A8968A','filet americain':'#8E3A2A','rundvleessalade':'#7A3328','achterham':'#C97A78',
+  'kipfilet':'#C69553','roombrie':'#E8D7A8'
+};
+function broodjeSVG(list){
+  let y = 288, lagen = '';
+  list.forEach((ing, n) => {
+    y -= 24;
+    const c = KLEUR[ing] || '#ccc', d = DECOR[ing] || '#999';
+    let dots = '';
+    for (let k = 0; k < 7; k++){
+      const x = 58 + k * 28 + (n % 2) * 8;
+      dots += `<circle cx="${x}" cy="${y + 11}" r="3" fill="${d}"/>`;
+    }
+    lagen += `<g class="laag"><rect x="38" y="${y}" width="224" height="24" rx="8" fill="${c}"/>${dots}</g>`;
+  });
+  const top = y - 44;
+  return `<svg viewBox="0 0 300 340" width="100%" role="img"><title>Broodje</title>${lagen}`
+    + `<path d="M36 ${top + 44} Q36 ${top} 150 ${top} Q264 ${top} 264 ${top + 44} Z" fill="#E8B56B"/>`
+    + `<ellipse cx="110" cy="${top + 14}" rx="4" ry="2.5" fill="#FFF7E0"/><ellipse cx="150" cy="${top + 10}" rx="4" ry="2.5" fill="#FFF7E0"/><ellipse cx="190" cy="${top + 16}" rx="4" ry="2.5" fill="#FFF7E0"/>`
+    + `<rect x="34" y="288" width="232" height="26" rx="10" fill="#D9A05B"/></svg>`;
+}
 function renderLog(){
   $('log').innerHTML = S.log.map(x => `<li>${esc(x)}</li>`).join('') || '<li>Nog niets gebeurd.</li>';
 }
@@ -429,6 +465,9 @@ function render(){
   $('bek-teller').textContent = S.bekkenTeller || 0;
   $('bro-goed').textContent = S.bro.goed;
   $('bro-fout').textContent = S.bro.fout;
+  $('bro-live').innerHTML = `<div class="lab">Bestelling: ${esc((S.bro || {}).order || 'nog geen')}</div>
+    <div style="max-width:180px">${broodjeSVG((S.bro || {}).live || [])}</div>
+    <div class="lab">Op het broodje: ${esc(((S.bro || {}).live || []).join(', ') || 'niets')}</div>`;
   renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderAntwoorden(); renderLog();
 }
 function commit(msg){
