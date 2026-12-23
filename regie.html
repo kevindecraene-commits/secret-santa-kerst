@@ -298,7 +298,6 @@ function handleKelly(m){
     case 'pamper-klaar':
       if (m.rest > 0 && !S.pamper.klaar){
         S.pamper.klaar = true; stopTimer();
-        send({t:'tick', rest: 0}, 'kelly');
         return commit('Pamper klaar door Kelly binnen de tijd (+10)');
       }
       return;
