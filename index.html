@@ -50,15 +50,11 @@
   @keyframes blij{0%,100%{transform:scale(1)}50%{transform:scale(1.1) translateY(-6px)}}
   #vuil,#schoon,#doekje,#tapeL,#tapeR{transition:transform .35s ease}
   #p-scene text{user-select:none}
+  @keyframes druppel{from{transform:translateY(0)}to{transform:translateY(240px)}}
 </style>
 </head>
 <body>
 <div id="midden"></div>
-<div id="ontwijk">
-  <div id="o-tekst" style="font-size:24px;font-weight:800;max-width:520px"></div>
-  <div id="o-info" style="font-size:44px;font-weight:800;margin:14px 0"></div>
-  <button id="o-doel" class="gold">👶</button>
-</div>
 
 <!-- Wachtscherm -->
 <div class="view on" id="v-wacht">
@@ -127,6 +123,7 @@
         <rect x="246" y="140" width="64" height="8" rx="3" fill="#5f6b76"/>
         <text x="278" y="176" font-size="20" text-anchor="middle">🗑</text>
       </g>
+      <g id="babyWrap" style="transition:transform .45s ease">
       <g id="baby">
         <ellipse cx="130" cy="150" rx="92" ry="34" fill="#ffd9b8"/>
         <circle cx="48" cy="140" r="30" fill="#ffd9b8"/>
@@ -137,12 +134,15 @@
         <circle cx="212" cy="166" r="9" fill="#ffd9b8"/>
         <circle cx="200" cy="172" r="8" fill="#ffd9b8"/>
       </g>
+      </g>
       <g id="vlekken"></g>
       <path id="vuil" d="M92 150 Q140 118 188 150 L184 182 Q140 198 96 182 Z" fill="#9a7b4f" stroke="#6b5232" stroke-width="2" style="cursor:grab"/>
       <path id="schoon" d="M202 95 Q250 63 298 95 L294 127 Q250 143 206 127 Z" fill="#7fb3e6" stroke="#4d86c4" stroke-width="2" style="display:none;cursor:grab"/>
       <circle id="doekje" cx="282" cy="84" r="20" fill="#ffffff" stroke="#bbbbbb" stroke-width="2" style="display:none;cursor:grab"/>
       <rect id="tapeL" x="70" y="124" width="36" height="14" rx="4" fill="#e63946" style="display:none;cursor:pointer"/>
       <rect id="tapeR" x="190" y="124" width="36" height="14" rx="4" fill="#e63946" style="display:none;cursor:pointer"/>
+      <g id="talk" style="display:none"></g>
+      <g id="plasG"></g>
     </svg>
   </div>
   <p class="center muted" id="pnote"></p>
@@ -726,7 +726,7 @@ function pamperNieuweLuier(){
 function sleepbaar(key){
   const el = $(key);
   el.onpointerdown = e => {
-    if (pDrag || pStage !== STAGE_VOOR[key]) return;
+    if (pDrag || pChaos || pStage !== STAGE_VOOR[key]) return;
     el.setPointerCapture(e.pointerId);
     const p = svgPunt(e);
     pDrag = {key, dx: p.x - pos[key].x, dy: p.y - pos[key].y};
@@ -823,7 +823,7 @@ function luierKlaar(){
   $(id).onpointerdown = e => {
     e.stopPropagation();
     const t = $(id);
-    if (pStage !== 'tapes' || t.dataset.klaar) return;
+    if (pStage !== 'tapes' || pChaos || t.dataset.klaar) return;
     t.dataset.klaar = '1'; t.setAttribute('fill', '#2a9d5c');
     pTapes++;
     pamperToonStage();
@@ -832,59 +832,96 @@ function luierKlaar(){
 });
 sleepbaar('vuil'); sleepbaar('schoon'); sleepbaar('doekje');
 
-/* ===== Chaos-momenten: kelly moet ze zelf oplossen ===== */
-let ontwijkBezig = false;
-function ontwijk(e){
-  if (ontwijkBezig || huidigScherm !== 'pamper') return;
-  const C = {
-    plas:       {bg:'rgba(255,230,80,.97)',  kleur:'#2a2420', tekst:'Plas! Ontwijk de straal: tik 6 keer op het scherm binnen 5 seconden.', doel:6,  tijd:5, soort:'tik'},
-    talkpoeder: {bg:'rgba(255,255,255,.97)', kleur:'#2a2420', tekst:'Talkpoeder! Veeg het scherm schoon voordat de tijd op is.', doel:30, tijd:6, soort:'veeg'},
-    beweeg:     {bg:'rgba(179,38,46,.96)',   kleur:'#fff',    tekst:'De baby trapt weg! Tik 4 keer op de baby die wegspringt.', doel:4,  tijd:6, soort:'baby'}
-  }[e];
-  if (!C) return;
-  ontwijkBezig = true;
-  const el = $('ontwijk'), doel = $('o-doel'), info = $('o-info');
-  let hits = 0, down = false, klaar = false, timers = [];
-  el.style.background = C.bg; el.style.color = C.kleur; el.style.display = 'flex';
-  $('o-tekst').textContent = C.tekst;
-  const toon = () => {
-    info.textContent = C.soort === 'veeg' ? Math.round(Math.min(hits / C.doel, 1) * 100) + '%' : hits + ' / ' + C.doel;
-    if (C.soort === 'veeg') el.style.background = `rgba(255,255,255,${1 - Math.min(hits / C.doel, 1) * 0.92})`;
-  };
-  toon();
-  const klaarMet = ok => {
-    if (klaar) return; klaar = true;
-    timers.forEach(t => clearInterval(t));
-    el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointerleave = null;
-    doel.onclick = null; doel.style.display = 'none';
-    el.style.display = 'none';
-    ontwijkBezig = false;
-    if (ok){ $('pnote').textContent = 'Goed gedaan, ontweken!'; }
-    else {
-      $('pnote').textContent = 'Te laat! 5 seconden straf.';
-      send({t:'pamper-straf', secs: 5}, 'kelly');
-    }
-  };
-  if (C.soort === 'tik'){
-    el.onpointerdown = () => { hits++; toon(); if (hits >= C.doel) klaarMet(true); };
-  }
-  if (C.soort === 'veeg'){
-    el.onpointerdown = () => { down = true; };
-    el.onpointerup = el.onpointerleave = () => { down = false; };
-    el.onpointermove = () => { if (down){ hits++; toon(); if (hits >= C.doel) klaarMet(true); } };
-  }
-  if (C.soort === 'baby'){
-    doel.style.display = 'block';
-    const beweeg = () => {
-      doel.style.left = (15 + Math.random() * 70) + '%';
-      doel.style.top = (20 + Math.random() * 60) + '%';
-    };
-    beweeg();
-    timers.push(setInterval(beweeg, 700));
-    doel.onclick = () => { hits++; toon(); beweeg(); if (hits >= C.doel) klaarMet(true); };
-  }
-  timers.push(setTimeout(() => klaarMet(hits >= C.doel), C.tijd * 1000));
+/* ===== Chaos-momenten: in de scène, Kelly lost ze zelf op ===== */
+const NS = 'http://www.w3.org/2000/svg';
+let pChaos = null, chaosTimers = [], talkTotaal = 0, talkWeg = 0, talkDown = false, plasGevangen = 0, babyTikken = 0;
+function eindeChaos(ok){
+  chaosTimers.forEach(t => { clearInterval(t); clearTimeout(t); });
+  chaosTimers = [];
+  pChaos = null; talkDown = false;
+  $('talk').style.display = 'none'; $('talk').innerHTML = '';
+  $('plasG').innerHTML = '';
+  $('babyWrap').style.transform = 'translate(0px,0px)';
+  if (ok){ $('pnote').textContent = 'Goed opgelost!'; }
+  else { $('pnote').textContent = 'Niet op tijd! 5 seconden straf.'; send({t:'pamper-straf', secs: 5}, 'kelly'); }
+  pamperToonStage();
 }
+function ontwijk(e){
+  if (pChaos || huidigScherm !== 'pamper' || pStage === 'klaar') return;
+  pChaos = e;
+  if (e === 'talkpoeder') startTalk();
+  else if (e === 'plas') startPlas();
+  else if (e === 'beweeg') startBeweeg();
+  else pChaos = null;
+}
+function startTalk(){
+  const g = $('talk'); g.innerHTML = ''; g.style.display = '';
+  for (let x = 0; x <= 320; x += 20) for (let y = 0; y <= 240; y += 20){
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x + Math.random() * 6); c.setAttribute('cy', y + Math.random() * 6);
+    c.setAttribute('r', 13 + Math.random() * 6); c.setAttribute('fill', '#ffffff'); c.setAttribute('opacity', '.96');
+    g.appendChild(c);
+  }
+  talkTotaal = g.childElementCount; talkWeg = 0;
+  $('p-stap').textContent = 'Talkpoeder! Veeg het scherm schoon: 0%';
+  chaosTimers.push(setTimeout(() => eindeChaos(talkWeg / talkTotaal >= 0.7), 6000));
+}
+function talkWis(p){
+  const g = $('talk');
+  [...g.children].forEach(c => {
+    if (Math.hypot(Number(c.getAttribute('cx')) - p.x, Number(c.getAttribute('cy')) - p.y) < 26){ c.remove(); talkWeg++; }
+  });
+  if (!talkTotaal) return;
+  const pct = Math.round(talkWeg / talkTotaal * 100);
+  if (pChaos === 'talkpoeder') $('p-stap').textContent = 'Talkpoeder! Veeg het scherm schoon: ' + pct + '%';
+  if (talkWeg / talkTotaal >= 0.7) eindeChaos(true);
+}
+function startPlas(){
+  const g = $('plasG'); g.innerHTML = '';
+  plasGevangen = 0;
+  const totaal = 8; let n = 0;
+  $('p-stap').textContent = 'Plas! Vang de druppels: 0 / ' + totaal;
+  const gooi = setInterval(() => {
+    n++;
+    const d = document.createElementNS(NS, 'circle');
+    d.setAttribute('cx', 20 + Math.random() * 280); d.setAttribute('cy', 10); d.setAttribute('r', 8);
+    d.setAttribute('fill', '#f4c400'); d.setAttribute('stroke', '#c9a000'); d.setAttribute('stroke-width', '1.5');
+    d.style.animation = 'druppel 1.6s linear forwards';
+    d.style.cursor = 'pointer';
+    d.onpointerdown = ev => {
+      ev.stopPropagation();
+      if (!d.parentNode) return;
+      d.remove(); plasGevangen++;
+      $('p-stap').textContent = 'Plas! Vang de druppels: ' + plasGevangen + ' / ' + totaal;
+    };
+    g.appendChild(d);
+    if (n >= totaal){
+      clearInterval(gooi);
+      chaosTimers.push(setTimeout(() => eindeChaos(plasGevangen >= 6), 1800));
+    }
+  }, 800);
+  chaosTimers.push(gooi);
+}
+function startBeweeg(){
+  const w = $('babyWrap');
+  babyTikken = 0;
+  const spring = () => { w.style.transform = 'translate(' + (Math.random() * 200 - 100) + 'px,' + (Math.random() * 60 - 30) + 'px)'; };
+  spring();
+  chaosTimers.push(setInterval(spring, 800));
+  $('p-stap').textContent = 'De baby trapt weg! Tik 4 keer op de baby: 0 / 4';
+  chaosTimers.push(setTimeout(() => eindeChaos(babyTikken >= 4), 6000));
+}
+const svgEl = $('p-scene');
+svgEl.onpointerdown = e => {
+  if (pChaos === 'talkpoeder'){ talkDown = true; talkWis(svgPunt(e)); return; }
+  if (pChaos === 'beweeg' && e.target.closest && e.target.closest('#baby')){
+    babyTikken++;
+    $('p-stap').textContent = 'De baby trapt weg! Tik 4 keer op de baby: ' + babyTikken + ' / 4';
+    if (babyTikken >= 4) eindeChaos(true);
+  }
+};
+svgEl.onpointermove = e => { if (pChaos === 'talkpoeder' && talkDown) talkWis(svgPunt(e)); };
+svgEl.onpointerup = svgEl.onpointerleave = () => { talkDown = false; };
 
 /* ===== 5. Lied ===== */
 function verstuurLied(){
