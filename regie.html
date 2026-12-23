@@ -405,14 +405,18 @@ function renderZoekFoto(){
 }
 function renderZoek(){
   renderZoekFoto();
-  $('zoek').innerHTML = S.zoek.map((i, n) => `
+  $('zoek').innerHTML = S.zoek.map((i, n) => {
+    const f = S.fotos.find(x => x.type === 'zoek' && x.label === i.naam);
+    return `
     <div class="row">
+      ${f ? `<img src="${esc(f.url)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px">` : ''}
       <span class="name">${esc(i.naam)} ${i.getoond ? '👀' : ''}</span>
       <span class="pts">${i.ok === true ? '+5' : i.ok === false ? '0' : '–'}</span>
       <button class="ok" data-act="zoek-ok" data-i="${n}">OK</button>
       <button class="no" data-act="zoek-nok" data-i="${n}">Niet ok</button>
       <button class="danger" data-act="zoek-del" data-i="${n}">×</button>
-    </div>`).join('') || '<p class="hint">Nog geen voorwerpen.</p>';
+    </div>`;
+  }).join('') || '<p class="hint">Nog geen voorwerpen.</p>';
 }
 function renderBekken(){
   $('bekken').innerHTML = S.bekken.map((x, n) => {
