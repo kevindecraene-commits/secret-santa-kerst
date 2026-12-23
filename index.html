@@ -249,7 +249,7 @@ function start(m){
       bekkenFotos = 0; updateBteller();
       show('bekken'); bekkenCamAan();
       break;
-    case 'pamper': rest = 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
+    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
     case 'lied': show('lied'); break;
     case 'opdracht':
       opdrachtTekst = m.tekst || '';

@@ -106,6 +106,7 @@
     <h2>4. Pamper-paniek <span id="pts-p"></span></h2>
     <p class="hint">60 seconden. Chaos-effecten komen vanzelf op een willekeurig moment. Klaar binnen de tijd = 10 pt.</p>
     <div class="timer" id="timer">60s</div>
+    <div class="lab" id="pamper-staat" style="text-align:center;font-weight:700"></div>
     <div style="text-align:center">
       <button class="ok" data-act="start-pamper">Start</button>
       <button data-act="timer-stop">Pauze</button>
@@ -439,6 +440,12 @@ function renderPamper(){
   const t = $('timer');
   t.textContent = r > 0 ? r + 's' : 'Tijd op!';
   t.classList.toggle('klaar', S.pamper.klaar);
+  let staat;
+  if (S.pamper.klaar) staat = '✓ Klaar binnen de tijd';
+  else if (r <= 0) staat = 'Tijd op';
+  else if (timerId) staat = '● Loopt';
+  else staat = 'Gepauzeerd of nog niet gestart';
+  $('pamper-staat').textContent = staat;
 }
 function renderLied(){
   const L = S.lied;
@@ -668,13 +675,14 @@ function tick(){
   const P = S.pamper;
   P.rest = Math.max(0, P.rest - 1);
   P.trig.forEach(t => { if (!t.done && P.rest <= t.at){ t.done = true; fire(t.e); } });
-  if (P.rest % 5 === 0 || P.rest <= 5) send({t:'tick', rest: P.rest}, 'kelly');
+  send({t:'tick', rest: P.rest}, 'kelly');
   if (P.rest === 0){ stopTimer(); send({t:'tick', rest: 0}, 'kelly'); log('Tijd op bij de pamper'); }
   save(); render();
 }
 function startTimer(){
   const P = S.pamper;
-  if (P.klaar || P.rest <= 0 || timerId) return;
+  if (timerId) return;
+  if (P.klaar || P.rest <= 0){ showBanner('Pamper is al afgelopen. Tik eerst op Reset om opnieuw te starten.'); return; }
   if (P.trig.length === 0){
     const keys = Object.keys(EFFECTEN);
     const pick = () => keys[Math.floor(Math.random() * keys.length)];
@@ -683,7 +691,7 @@ function startTimer(){
       {at: 15 + Math.floor(Math.random()*10), e: pick(), done: false}
     ];
   }
-  send({t:'start', o:'pamper'}, 'kelly');
+  send({t:'start', o:'pamper', rest: P.rest}, 'kelly');
   timerId = setInterval(tick, 1000);
   commit('Pamper-timer gestart');
 }
