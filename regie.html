@@ -80,6 +80,8 @@
     <button class="ok" data-act="start-zoek">Start zoektocht</button>
     <div id="zoek-foto" style="margin-top:6px"></div>
     <div id="zoek" style="margin-top:6px"></div>
+    <div class="lab" style="margin-top:10px">Alle zoektocht-foto's:</div>
+    <div class="fotos" id="fotos"></div>
     <div style="margin-top:8px">
       <input id="zoek-new" placeholder="nieuw voorwerp">
       <button data-act="zoek-add">Toevoegen</button>
@@ -132,11 +134,6 @@
     <p class="hint">Schrijf een opdracht. Kelly ziet hem op haar scherm, maakt de foto en stuurt die naar jou. Goedgekeurd = 10 pt.</p>
     <div class="row"><input id="op-tekst" placeholder="bv. een foto met een kerstmuts op" style="flex:1"><button class="gold" data-act="start-opdracht">Start opdracht</button></div>
     <div class="lab" id="op-lijst" style="margin-top:6px"></div>
-  </section>
-  <section>
-    <h2>6. Foto's van Kelly</h2>
-    <p class="hint">Komen binnen zodra Kelly ze stuurt. Bij gekke bekken starten de stemmen vanzelf.</p>
-    <div class="fotos" id="fotos"></div>
   </section>
 
   <section>
@@ -454,7 +451,7 @@ function renderLied(){
     : '<p class="hint">Nog geen tekst van Kelly.</p>';
 }
 function renderFotos(){
-  $('fotos').innerHTML = S.fotos.map(f => `
+  $('fotos').innerHTML = S.fotos.filter(f => f.type === 'zoek').map(f => `
     <div>
       <img src="${esc(f.url)}" alt="">
       <div class="lab">${esc(f.type)}: ${esc(f.label)}</div>
