@@ -260,9 +260,13 @@ function handleKelly(m){
       kellyLaatst = Date.now(); kellyScherm = m.scherm || 'wacht';
       return;
     case 'broodje-bestelling':
-      S.bro.order = m.bestelling; S.bro.live = [];
-      return commit('Kelly krijgt bestelling: ' + m.bestelling);
+      S.bro.order = m.bestelling; S.bro.volgorde = m.volgorde || []; S.bro.live = []; S.bro.fouten = 0;
+      return commit('Kelly krijgt bestelling (vaste volgorde): ' + m.bestelling);
     case 'broodje-actie':
+      if (m.actie === 'fout'){
+        S.bro.fouten = (S.bro.fouten || 0) + 1;
+        return commit('Kelly tikte ' + m.ingredient + ', maar de volgende laag is ' + m.verwacht);
+      }
       S.bro.live = m.lijst || [];
       return commit('Kelly ' + (m.actie === '+' ? 'legt ' : 'haalt ') + m.ingredient + (m.actie === '+' ? ' op' : ' weg van') + ' het broodje');
     case 'broodje':
@@ -549,9 +553,15 @@ function render(){
   $('bek-teller').textContent = S.bekkenTeller || 0;
   $('bro-goed').textContent = S.bro.goed;
   $('bro-fout').textContent = S.bro.fout;
-  $('bro-live').innerHTML = `<div class="lab">Bestelling: ${esc((S.bro || {}).order || 'nog geen')}</div>
-    <div style="max-width:180px">${broodjeSVG((S.bro || {}).live || [])}</div>
-    <div class="lab">Op het broodje: ${esc(((S.bro || {}).live || []).join(', ') || 'niets')}</div>`;
+  const b = S.bro || {}, vol = b.volgorde || [], live = b.live || [];
+  const rijen = vol.map((ing, n) => {
+    const klaar = live[n] === ing, volgende = !klaar && n === live.length;
+    const kleur = klaar ? '#1f6b3a' : volgende ? '#b3262e' : '#7a6f66';
+    return `<div class="lab" style="color:${kleur};font-weight:${klaar||volgende?700:400}">${n+1}. ${esc(ing)} ${klaar?'✓':volgende?'← volgende':''}</div>`;
+  }).join('');
+  $('bro-live').innerHTML = `<div class="lab">Bestelling in vaste volgorde (onder naar boven):</div>${rijen || '<div class="lab">nog geen bestelling</div>'}
+    <div class="lab">Fouten bij deze bestelling: ${b.fouten || 0}</div>
+    <div style="max-width:180px">${broodjeSVG(live)}</div>`;
   renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderAntwoorden(); renderLog();
 }
 const SPEL_NAAM = {broodje:'1. Broodjesrush', zoek:'2. Zoektocht', bekken:'3. Gekke bekken', lied:'5. Liedje'};

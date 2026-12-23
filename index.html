@@ -315,22 +315,39 @@ function newOrder(){
   sel = [];
   $('res').textContent = '';
   renderBroodje();
-  send({t:'broodje-bestelling', bestelling: order.join(', ')});
+  send({t:'broodje-bestelling', bestelling: order.join(', '), volgorde: order});
 }
 function pick(i){
   const idx = sel.indexOf(i);
-  if (idx >= 0){ sel.splice(idx, 1); send({t:'broodje-actie', actie:'-', ingredient:i, lijst:[...sel]}); }
-  else { sel.push(i); send({t:'broodje-actie', actie:'+', ingredient:i, lijst:[...sel]}); }
+  if (idx >= 0){
+    if (idx !== sel.length - 1){ $('res').textContent = 'Haal eerst de bovenste laag weg.'; return; }
+    sel.pop();
+    send({t:'broodje-actie', actie:'-', ingredient:i, lijst:[...sel]});
+  } else {
+    const verwacht = order[sel.length];
+    if (i !== verwacht){
+      $('res').textContent = 'Niet de juiste volgorde. De volgende laag is: ' + (verwacht || 'klaar, sluit af met de bovenhelft');
+      send({t:'broodje-actie', actie:'fout', ingredient:i, verwacht: verwacht || 'afsluiten', lijst:[...sel]});
+      return;
+    }
+    sel.push(i);
+    send({t:'broodje-actie', actie:'+', ingredient:i, lijst:[...sel]});
+  }
+  $('res').textContent = '';
   renderBroodje();
 }
 function renderBroodje(){
-  $('bestelling').textContent = order.join(' + ');
+  $('bestelling').innerHTML = order.map((ing, n) => {
+    const kleur = n < sel.length ? '#1f6b3a' : n === sel.length ? '#b3262e' : '#7a6f66';
+    const merk = n < sel.length ? ' ✓' : n === sel.length ? ' ← volgende' : '';
+    return `<div style="color:${kleur};font-weight:${n <= sel.length ? 700 : 400}">${n+1}. ${esc(ing)}${merk}</div>`;
+  }).join('') + `<div style="color:#7a6f66">${order.length+1}. bovenhelft (knop "Broodje klaar")</div>`;
   $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" onclick="pick('${i}')"><svg viewBox="36 -3 228 30" width="56" height="15" style="vertical-align:middle">${laagSVG(i,0)}</svg> ${esc(i)}</button>`).join('');
   $('broodje-svg').innerHTML = broodjeSVG(sel);
-  $('gekozen').textContent = sel.length ? sel.join(', ') : 'Nog niets op het broodje';
+  $('gekozen').textContent = sel.length ? 'Op het broodje (van onder naar boven): ' + sel.join(', ') : 'Nog niets op het broodje';
 }
 function klaarBroodje(){
-  const ok = sel.length === order.length && order.every(i => sel.includes(i));
+  const ok = sel.length === order.length && sel.every((x, i) => x === order[i]);
   send({t:'broodje', ok, bestelling: order.join(', '), gekozen: sel.join(', ') || 'niets'});
   $('res').textContent = ok ? 'Goed gedaan! Wacht op de volgende opdracht.' : 'Net niet helemaal goed. Wacht op de volgende opdracht.';
 }
