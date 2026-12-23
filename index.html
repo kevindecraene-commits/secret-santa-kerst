@@ -85,8 +85,8 @@
   <h1>3. Gekke bekken</h1>
   <p class="muted">Kies een filter en trek een gek bekje. Kevin geeft je punten.</p>
   <div class="stage">
-    <video id="bekvid" playsinline muted></video>
-    <div class="overlay" id="overlay"></div>
+    <video id="bekvid" playsinline muted style="display:none"></video>
+    <canvas id="bekcanvas" style="width:100%;display:block;border-radius:12px;background:#000"></canvas>
   </div>
   <div class="card" id="filters"></div>
   <button class="gold" onclick="bekkenCamAan()">Camera aan</button>
@@ -167,6 +167,8 @@ let zoekStatus = {};
 let chaosT = null;
 let curZoek = null;
 let curFilter = 'geen';
+let curOverlay = 'geen';
+const OVERLAYS = ['geen','bril','zonnebril','snor','clown','hoed','kroon'];
 let bekkenFotos = 0;
 
 function updateBteller(){
@@ -412,9 +414,11 @@ function toon(i){
 
 /* ===== 3. Gekke bekken ===== */
 function renderFilters(){
-  $('filters').innerHTML = Object.keys(FILTERS).map(k =>
-    `<button class="chip ${curFilter === k ? 'on' : ''}" onclick="pickFilter('${k}')">${k}</button>`).join('');
+  const knop = (k, cur, fn) => `<button class="chip ${cur === k ? 'on' : ''}" onclick="${fn}('${k}')">${k}</button>`;
+  $('filters').innerHTML = '<div class="lab">Kleur:</div>' + Object.keys(FILTERS).map(k => knop(k, curFilter, 'pickFilter')).join('')
+    + '<div class="lab" style="margin-top:8px">Op het gezicht (volgt je hoofd):</div>' + OVERLAYS.map(k => knop(k, curOverlay, 'pickOverlay')).join('');
 }
+function pickOverlay(k){ curOverlay = k; renderFilters(); }
 function applyFilter(){
   $('bekvid').style.filter = FILTERS[curFilter] || 'none';
 }
@@ -425,9 +429,113 @@ function pickFilter(k){
 }
 function bekkenCamAan(){
   $('bnote').textContent = 'Camera wordt aangezet…';
-  camOn($('bekvid'), 'user').then(() => {
-    $('bnote').textContent = stream ? 'Camera staat aan. Kies een filter en trek een gek bekje.' : '';
+  camOn($('bekvid'), 'user').then(async () => {
+    if (!stream) { $('bnote').textContent = ''; return; }
+    $('bnote').textContent = 'Camera staat aan. Gezicht wordt gevolgd…';
+    await laadGezicht();
+    bekLus();
+    $('bnote').textContent = faceLM
+      ? 'Camera staat aan. Kies een filter en trek een gek bekje.'
+      : 'Camera staat aan. Gezichtsvolging is niet beschikbaar; kleurfilters werken wel.';
   });
+}
+
+/* ===== Gezichtsvolging (MediaPipe Face Landmarker) ===== */
+let faceLM = null, faceLaden = false, bekRAF = null;
+async function laadGezicht(){
+  if (faceLM || faceLaden) return;
+  faceLaden = true;
+  try {
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    faceLM = await vision.FaceLandmarker.createFromOptions(fs, {
+      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
+      runningMode: 'VIDEO', numFaces: 1
+    });
+  } catch (e) { faceLM = null; }
+  faceLaden = false;
+}
+function bekLus(){
+  cancelAnimationFrame(bekRAF);
+  const vid = $('bekvid'), cv = $('bekcanvas'), ctx = cv.getContext('2d');
+  const frame = () => {
+    if (huidigScherm !== 'bekken' || !stream) return;   // stopt vanzelf als de camera weg is
+    if (vid.videoWidth && vid.readyState >= 2){
+      if (cv.width !== vid.videoWidth){ cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
+      const w = cv.width, h = cv.height;
+      ctx.save();
+      ctx.filter = FILTERS[curFilter] || 'none';
+      ctx.translate(w, 0); ctx.scale(-1, 1);      // spiegelbeeld, zoals een selfie
+      ctx.drawImage(vid, 0, 0, w, h);
+      ctx.restore();
+      ctx.filter = 'none';
+      if (faceLM && curOverlay !== 'geen'){
+        const res = faceLM.detectForVideo(vid, performance.now());
+        if (res.faceLandmarks && res.faceLandmarks[0]) tekenGezichtsfilter(ctx, res.faceLandmarks[0], w, h, curOverlay);
+      }
+    }
+    bekRAF = requestAnimationFrame(frame);
+  };
+  bekRAF = requestAnimationFrame(frame);
+}
+function tekenGezichtsfilter(ctx, lm, w, h, naam){
+  const P = i => ({x: (1 - lm[i].x) * w, y: lm[i].y * h});   // gespiegeld
+  const oogL = {x: (P(33).x + P(133).x) / 2, y: (P(33).y + P(133).y) / 2};
+  const oogR = {x: (P(263).x + P(362).x) / 2, y: (P(263).y + P(362).y) / 2};
+  const u = Math.hypot(oogR.x - oogL.x, oogR.y - oogL.y);   // maat = afstand tussen de ogen
+  const hoek = Math.atan2(oogR.y - oogL.y, oogR.x - oogL.x);
+  ctx.save();
+  ctx.translate((oogL.x + oogR.x) / 2, (oogL.y + oogR.y) / 2);
+  ctx.rotate(hoek);
+  ctx.lineCap = 'round';
+  if (naam === 'bril' || naam === 'zonnebril'){
+    const donker = naam === 'zonnebril';
+    ctx.lineWidth = u * 0.07; ctx.strokeStyle = '#222';
+    ctx.fillStyle = donker ? 'rgba(20,20,20,0.85)' : 'rgba(255,255,255,0.08)';
+    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u / 2, 0, u * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(-u * 0.2, -u * 0.04); ctx.lineTo(u * 0.2, -u * 0.04); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-u * 0.8, 0); ctx.lineTo(-u * 1.1, -u * 0.05); ctx.moveTo(u * 0.8, 0); ctx.lineTo(u * 1.1, -u * 0.05); ctx.stroke();
+  }
+  if (naam === 'snor'){
+    ctx.fillStyle = '#5a3a1e';
+    ctx.beginPath();
+    ctx.moveTo(-u * 0.6, u * 0.8);
+    ctx.quadraticCurveTo(-u * 0.3, u * 0.55, 0, u * 0.75);
+    ctx.quadraticCurveTo(u * 0.3, u * 0.55, u * 0.6, u * 0.8);
+    ctx.quadraticCurveTo(u * 0.3, u * 1.0, 0, u * 0.9);
+    ctx.quadraticCurveTo(-u * 0.3, u * 1.0, -u * 0.6, u * 0.8);
+    ctx.fill();
+  }
+  if (naam === 'clown'){
+    ctx.fillStyle = 'rgba(255,90,120,0.5)';
+    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u * 0.6, u * 0.95, u * 0.2, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.arc(0, u * 0.7, u * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.arc(-u * 0.06, u * 0.64, u * 0.05, 0, Math.PI * 2); ctx.fill();
+  }
+  if (naam === 'hoed'){
+    ctx.fillStyle = '#222';
+    ctx.fillRect(-u * 0.55, -u * 2.0, u * 1.1, u * 1.05);            // kroon van de hoed
+    ctx.fillRect(-u * 0.95, -u * 0.98, u * 1.9, u * 0.14);           // rand
+    ctx.fillStyle = '#b3262e';
+    ctx.fillRect(-u * 0.55, -u * 1.02, u * 1.1, u * 0.12);           // lint
+  }
+  if (naam === 'kroon'){
+    ctx.fillStyle = '#f4b400'; ctx.strokeStyle = '#b07d00'; ctx.lineWidth = u * 0.03;
+    ctx.beginPath();
+    ctx.moveTo(-u * 0.7, -u * 0.8);
+    ctx.lineTo(-u * 0.7, -u * 1.4);
+    ctx.lineTo(-u * 0.35, -u * 1.05);
+    ctx.lineTo(0, -u * 1.55);
+    ctx.lineTo(u * 0.35, -u * 1.05);
+    ctx.lineTo(u * 0.7, -u * 1.4);
+    ctx.lineTo(u * 0.7, -u * 0.8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e63946';
+    [[-0.7,-1.4],[0,-1.55],[0.7,-1.4]].forEach(([x,y]) => { ctx.beginPath(); ctx.arc(u*x, u*y, u*0.06, 0, Math.PI*2); ctx.fill(); });
+  }
+  ctx.restore();
 }
 
 /* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
@@ -440,10 +548,14 @@ function stuurFoto(type, label){
   const schaal = Math.min(1, 640 / vid.videoWidth);
   c.width = Math.round(vid.videoWidth * schaal); c.height = Math.round(vid.videoHeight * schaal);
   const ctx = c.getContext('2d');
-  if (type === 'bekken'){ ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-  ctx.filter = (type === 'bekken' && FILTERS[label]) ? FILTERS[label] : 'none';
-  ctx.drawImage(vid, 0, 0, c.width, c.height);
-  ctx.filter = 'none';
+  if (type === 'bekken' && $('bekcanvas').width){
+    ctx.drawImage($('bekcanvas'), 0, 0, c.width, c.height);   // al gespiegeld, met kleur- en gezichtsfilter
+  } else {
+    if (type === 'bekken'){ ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+    ctx.filter = (type === 'bekken' && FILTERS[label]) ? FILTERS[label] : 'none';
+    ctx.drawImage(vid, 0, 0, c.width, c.height);
+    ctx.filter = 'none';
+  }
   noteEl.textContent = 'Foto wordt verstuurd…';
   try {
     const data = c.toDataURL('image/jpeg', 0.6);
