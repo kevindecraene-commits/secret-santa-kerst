@@ -89,6 +89,7 @@
     <div class="overlay" id="overlay"></div>
   </div>
   <div class="card" id="filters"></div>
+  <button class="gold" onclick="bekkenCamAan()">Camera aan</button>
   <button class="gold" onclick="stuurFoto('bekken', curFilter)">Stuur foto naar Kevin</button>
   <p class="center muted" id="bnote"></p>
   <p class="center" id="bteller">Foto's: 0 (minimaal 10)</p>
@@ -144,7 +145,7 @@ const TOPIC = 'kelly';   // zelfde als TOPIC_KELLY in regie.html
 
 
 const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
-const FILTERS = {snor:'🥸', bril:'🤓', kroon:'👑', hoed:'🎩', geen:''};
+const FILTERS = {geen:'', snor:'🥸', bril:'🤓', zonnebril:'😎', kroon:'👑', hoed:'🎩', tong:'😛', clown:'🤡', masker:'🎭', kus:'😘', alien:'👽'};
 
 let stream = null;
 let rest = 60;
@@ -221,9 +222,9 @@ function start(m){
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
       break;
     case 'bekken':
-      renderFilters(); $('overlay').textContent = '';
+      renderFilters(); $('overlay').textContent = FILTERS[curFilter] || '';
       bekkenFotos = 0; updateBteller();
-      show('bekken'); camOn($('bekvid'), 'user');
+      show('bekken'); bekkenCamAan();
       break;
     case 'pamper': rest = 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
     case 'lied': show('lied'); break;
@@ -402,11 +403,18 @@ function toon(i){
 /* ===== 3. Gekke bekken ===== */
 function renderFilters(){
   $('filters').innerHTML = Object.keys(FILTERS).map(k =>
-    `<button class="chip" onclick="pickFilter('${k}')">${k}</button>`).join('');
+    `<button class="chip ${curFilter === k ? 'on' : ''}" onclick="pickFilter('${k}')">${FILTERS[k] ? FILTERS[k] + ' ' : ''}${k}</button>`).join('');
 }
 function pickFilter(k){
   curFilter = k;
   $('overlay').textContent = FILTERS[k] || '';
+  renderFilters();
+}
+function bekkenCamAan(){
+  $('bnote').textContent = 'Camera wordt aangezet…';
+  camOn($('bekvid'), 'user').then(() => {
+    $('bnote').textContent = stream ? 'Camera staat aan. Kies een filter en trek een gek bekje.' : '';
+  });
 }
 
 /* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
