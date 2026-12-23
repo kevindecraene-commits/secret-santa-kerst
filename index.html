@@ -70,10 +70,9 @@
 <!-- 2. Zoektocht (camera) -->
 <div class="view" id="v-zoek">
   <h1>2. Zoektocht</h1>
-  <p class="muted">Zoek het voorwerp, houd het voor de camera en tik op "Ik toon het".</p>
+  <p class="muted">Zoek het voorwerp en tik op "Ik toon het". Na 3 seconden wordt de foto automatisch naar Kevin gestuurd.</p>
   <div class="stage"><video id="zoekvid" playsinline muted></video></div>
   <div class="card" id="zoeklijst"></div>
-  <button class="gold" onclick="stuurFoto('zoek', curZoek)">Stuur foto naar Kevin</button>
   <p class="center muted" id="znote"></p>
 </div>
 
@@ -372,8 +371,15 @@ function renderZoek(){
 }
 function toon(i){
   curZoek = zoekItems[i];
-  $('znote').textContent = 'Voorwerp: ' + curZoek + '. Stuur nu een foto als je wil.';
   send({t:'zoek-toon', naam: curZoek});
+  let n = 3;
+  $('znote').textContent = 'Houd ' + curZoek + ' voor de camera. Foto over ' + n + '...';
+  const teller = setInterval(() => {
+    n--;
+    if (n > 0){ $('znote').textContent = 'Houd ' + curZoek + ' voor de camera. Foto over ' + n + '...'; return; }
+    clearInterval(teller);
+    stuurFoto('zoek', curZoek);
+  }, 1000);
 }
 
 /* ===== 3. Gekke bekken ===== */
