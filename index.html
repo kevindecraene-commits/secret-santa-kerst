@@ -395,7 +395,7 @@ function toon(i){
     if (n > 0){ midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>'); return; }
     clearInterval(teller);
     stuurFoto('zoek', curZoek);
-    midden('<div class="big">✓</div><div class="klein">Verstuurd: ' + esc(curZoek) + '</div><div>Kevin kijkt ernaar</div>', 15000);
+    midden('<div class="big">✓</div><div class="klein">Verstuurd: ' + esc(curZoek) + '</div><div>Kevin kijkt ernaar</div>', 7500);
   }, 1000);
 }
 
@@ -416,7 +416,8 @@ function stuurFoto(type, label){
   const noteEl = type === 'zoek' ? $('znote') : $('bnote');
   if (!vid.videoWidth){ noteEl.textContent = 'Camera is nog niet klaar.'; return; }
   const c = document.createElement('canvas');
-  c.width = vid.videoWidth; c.height = vid.videoHeight;
+  const schaal = Math.min(1, 640 / vid.videoWidth);
+  c.width = Math.round(vid.videoWidth * schaal); c.height = Math.round(vid.videoHeight * schaal);
   const ctx = c.getContext('2d');
   if (type === 'bekken'){ ctx.translate(c.width, 0); ctx.scale(-1, 1); }
   ctx.drawImage(vid, 0, 0, c.width, c.height);

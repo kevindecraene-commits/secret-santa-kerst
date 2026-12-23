@@ -224,7 +224,16 @@ function load(){
   if (!S.pamper.trig) S.pamper.trig = [];
   if (!S.lied.stemmen) S.lied.stemmen = {};
 }
-function save(){ try { localStorage.setItem('secretsanta-regie', JSON.stringify(S)); } catch(e){} }
+function save(){
+  try { localStorage.setItem('secretsanta-regie', JSON.stringify(S)); }
+  catch(e){
+    // opslag vol: houd de oudste foto's niet meer bij, maar bewaar de rest
+    if (S.fotos && S.fotos.length > 5){
+      S.fotos = S.fotos.slice(0, Math.floor(S.fotos.length * 0.8));
+      try { localStorage.setItem('secretsanta-regie', JSON.stringify(S)); } catch(e2){}
+    }
+  }
+}
 
 /* ===== Verzenden en ontvangen (Firebase) ===== */
 function send(o, kanaal){
@@ -325,7 +334,7 @@ function handleFoto(m, kanaal){
   if (kanaal === 'kelly'){
     const type = m.type, label = m.label || '';
     S.fotos.unshift({id: uid(), type, label, url: m.url, status: null});
-    S.fotos = S.fotos.slice(0, 16);
+    S.fotos = S.fotos.slice(0, 60);
     if (type === 'zoek'){
       return commit('Foto van Kelly (zoektocht: ' + label + ')');
     }
