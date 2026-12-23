@@ -168,7 +168,7 @@ let chaosT = null;
 let curZoek = null;
 let curFilter = 'geen';
 let curOverlay = 'geen';
-const OVERLAYS = ['geen','bril','zonnebril','snor','clown','hoed','kroon'];
+const OVERLAYS = ['geen','bril','zonnebril','snor','wenkbrauwen','clown','varkensneus','piraat','tong','katoren','konijnoren','hoed','kroon'];
 let bekkenFotos = 0;
 
 function updateBteller(){
@@ -534,6 +534,46 @@ function tekenGezichtsfilter(ctx, lm, w, h, naam){
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#e63946';
     [[-0.7,-1.4],[0,-1.55],[0.7,-1.4]].forEach(([x,y]) => { ctx.beginPath(); ctx.arc(u*x, u*y, u*0.06, 0, Math.PI*2); ctx.fill(); });
+  }
+  if (naam === 'wenkbrauwen'){
+    ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = u * 0.13;
+    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u / 2, -u * 0.5, u * 0.42, Math.PI + 0.5, 2 * Math.PI - 0.5); ctx.stroke(); });
+  }
+  if (naam === 'varkensneus'){
+    ctx.fillStyle = '#f4a6b0';
+    ctx.beginPath(); ctx.ellipse(0, u * 0.7, u * 0.32, u * 0.23, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a0556a';
+    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u * 0.12, u * 0.7, u * 0.04, 0, Math.PI * 2); ctx.fill(); });
+  }
+  if (naam === 'piraat'){
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(-u / 2, 0, u * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = u * 0.07;
+    ctx.beginPath(); ctx.moveTo(-u * 0.85, -u * 0.2); ctx.lineTo(u * 0.95, -u * 0.95); ctx.stroke();
+  }
+  if (naam === 'tong'){
+    ctx.fillStyle = '#ff6b8a';
+    ctx.beginPath(); ctx.ellipse(0, u * 1.3, u * 0.25, u * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c93d5f'; ctx.lineWidth = u * 0.025;
+    ctx.beginPath(); ctx.moveTo(0, u * 1.1); ctx.lineTo(0, u * 1.5); ctx.stroke();
+  }
+  if (naam === 'katoren'){
+    [-1, 1].forEach(z => {
+      const cx = z * u * 0.75;
+      ctx.fillStyle = '#2b2b2b';
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.35, -u * 0.8); ctx.lineTo(cx, -u * 1.85); ctx.lineTo(cx + u * 0.35, -u * 0.8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffb3c1';
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.18, -u * 0.9); ctx.lineTo(cx, -u * 1.5); ctx.lineTo(cx + u * 0.18, -u * 0.9); ctx.closePath(); ctx.fill();
+    });
+  }
+  if (naam === 'konijnoren'){
+    [-1, 1].forEach(z => {
+      const cx = z * u * 0.45;
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#cfcfcf'; ctx.lineWidth = u * 0.02;
+      ctx.beginPath(); ctx.ellipse(cx, -u * 1.5, u * 0.25, u * 0.8, z * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffb3c1';
+      ctx.beginPath(); ctx.ellipse(cx, -u * 1.5, u * 0.13, u * 0.6, z * 0.12, 0, Math.PI * 2); ctx.fill();
+    });
   }
   ctx.restore();
 }
