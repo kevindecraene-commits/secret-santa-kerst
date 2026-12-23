@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pamper Paniek</title>
+<style>
+  *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#2f5d50;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a2420;display:flex;justify-content:center}
+  #app{width:100%;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:8px;gap:6px;position:relative}
+  #hud{background:#fff;border-radius:14px;padding:8px 12px}
+  #rij{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+  #tijd{font-size:28px;color:#b3262e;font-variant-numeric:tabular-nums}
+  #balk{height:10px;background:#eee;border-radius:9px;overflow:hidden;margin:4px 0}
+  #vul{height:100%;width:100%;background:#2a9d5c;transition:width .3s linear}
+  #opdracht{font-size:17px;font-weight:700;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;line-height:1.25}
+  #hud.alarm #opdracht{color:#b3262e}
+  svg{flex:1;min-height:0;width:100%;touch-action:none;border-radius:14px;display:block}
+  #start{position:absolute;inset:0;background:rgba(30,45,40,.9);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:14px}
+  #start h1{margin:0;font-size:40px}
+  #start p{margin:0;font-size:18px;line-height:1.4}
+  button{font:inherit;font-size:22px;font-weight:800;border:0;border-radius:999px;padding:14px 34px;background:#f2b632;color:#2a2420;cursor:pointer}
+  .been{animation:schop 1.6s ease-in-out infinite;transform-origin:var(--o)}
+  .been.r{animation-delay:-.8s}
+  .arm{animation:zwaai 2.2s ease-in-out infinite;transform-origin:var(--o)}
+  .arm.r{animation-delay:-1.1s;animation-direction:reverse}
+  .wild .been{animation-duration:.3s}.wild .arm{animation-duration:.35s}
+  @keyframes schop{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
+  @keyframes zwaai{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(10deg)}}
+  #ogen{animation:knipper 3.4s infinite;transform-origin:200px 112px}
+  @keyframes knipper{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  #babyG{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+  .hart{animation:stijg 1.6s ease-out forwards}
+  @keyframes stijg{to{transform:translateY(-150px);opacity:0}}
+  .pof{animation:pof .7s ease-out forwards}
+  @keyframes pof{to{transform:translateY(-30px);opacity:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div id="rij"><span id="level">Luier 1</span><span id="tijd">60</span></div>
+    <div id="balk"><div id="vul"></div></div>
+    <div id="opdracht">Klaar om te starten?</div>
+  </div>
+
+  <svg id="s" viewBox="0 0 400 560" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <radialGradient id="huid" cx="42%" cy="35%" r="75%"><stop offset="0" stop-color="#ffe3cc"/><stop offset=".7" stop-color="#f7c5a0"/><stop offset="1" stop-color="#e3a47e"/></radialGradient>
+      <linearGradient id="romper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9d6f5"/><stop offset="1" stop-color="#6fa9d6"/></linearGradient>
+      <linearGradient id="luier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3ea"/></linearGradient>
+      <linearGradient id="hout" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a5e"/><stop offset=".5" stop-color="#cfa274"/><stop offset="1" stop-color="#b98a5e"/></linearGradient>
+      <filter id="schaduw" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity=".25"/></filter>
+      <filter id="waas" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    </defs>
+
+    <!-- tafel en verschoonkussen -->
+    <rect width="400" height="560" fill="url(#hout)"/>
+    <g stroke="#a67a50" stroke-width="2" opacity=".6"><path d="M0 90H400M0 210H400M0 330H400M0 450H400"/></g>
+    <rect x="42" y="30" width="316" height="420" rx="90" fill="#8fc7b5" filter="url(#schaduw)"/>
+    <rect x="62" y="50" width="276" height="380" rx="72" fill="#bfe3d6"/>
+    <g fill="#fff" opacity=".7"><circle cx="100" cy="110" r="6"/><circle cx="305" cy="140" r="6"/><circle cx="90" cy="290" r="6"/><circle cx="312" cy="330" r="6"/><circle cx="110" cy="400" r="6"/><circle cx="290" cy="80" r="6"/></g>
+
+    <g id="babyG">
+      <!-- armen -->
+      <g class="arm" style="--o:160px 190px"><path d="M162 188 Q118 196 100 160" stroke="url(#huid)" stroke-width="30" fill="none" stroke-linecap="round"/><circle cx="98" cy="154" r="18" fill="url(#huid)"/></g>
+      <g class="arm r" style="--o:240px 190px"><path d="M238 188 Q282 196 300 160" stroke="url(#huid)" stroke-width="30" fill="none" stroke-linecap="round"/><circle cx="302" cy="154" r="18" fill="url(#huid)"/></g>
+      <!-- benen -->
+      <g id="benen">
+        <g class="been" style="--o:172px 300px"><path d="M174 298 Q128 330 144 372 Q150 392 158 398" stroke="url(#huid)" stroke-width="42" fill="none" stroke-linecap="round"/><ellipse cx="163" cy="406" rx="19" ry="23" fill="url(#huid)" transform="rotate(-20 163 406)"/><g fill="#eeb391"><circle cx="152" cy="426" r="6"/><circle cx="164" cy="429" r="5"/><circle cx="174" cy="426" r="4.5"/></g></g>
+        <g class="been r" style="--o:228px 300px"><path d="M226 298 Q272 330 256 372 Q250 392 242 398" stroke="url(#huid)" stroke-width="42" fill="none" stroke-linecap="round"/><ellipse cx="237" cy="406" rx="19" ry="23" fill="url(#huid)" transform="rotate(20 237 406)"/><g fill="#eeb391"><circle cx="248" cy="426" r="6"/><circle cx="236" cy="429" r="5"/><circle cx="226" cy="426" r="4.5"/></g></g>
+      </g>
+      <!-- romp -->
+      <path d="M160 168 Q200 156 240 168 Q256 230 244 300 Q200 326 156 300 Q144 230 160 168Z" fill="url(#huid)"/>
+      <path d="M160 168 Q200 156 240 168 Q250 205 249 240 Q200 256 151 240 Q150 205 160 168Z" fill="url(#romper)"/>
+      <path d="M168 170 Q200 192 232 170" fill="none" stroke="#fff" stroke-width="5"/>
+      <text x="200" y="222" font-size="24" text-anchor="middle">🧸</text>
+      <circle cx="200" cy="266" r="4" fill="#d9966f"/>
+      <!-- hoofd -->
+      <g id="hoofd">
+        <circle cx="143" cy="118" r="13" fill="#f2bb97"/><circle cx="257" cy="118" r="13" fill="#f2bb97"/>
+        <circle cx="200" cy="112" r="60" fill="url(#huid)"/>
+        <path d="M188 54 Q196 36 214 44 Q204 46 206 56 Q196 50 188 54Z" fill="#8a5a32"/>
+        <path d="M168 62 Q200 42 236 64" stroke="#a8763f" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>
+        <g id="ogen"><ellipse cx="178" cy="112" rx="8" ry="10" fill="#3a2a22"/><ellipse cx="222" cy="112" rx="8" ry="10" fill="#3a2a22"/><circle cx="181" cy="108" r="3" fill="#fff"/><circle cx="225" cy="108" r="3" fill="#fff"/></g>
+        <circle cx="162" cy="134" r="11" fill="#ff8f8f" opacity=".45"/><circle cx="238" cy="134" r="11" fill="#ff8f8f" opacity=".45"/>
+        <path d="M195 126 q5 5 10 0" stroke="#c97f5d" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path id="mond" d="M182 141 Q200 158 218 141" stroke="#a8483a" stroke-width="4" fill="#d9675a" stroke-linecap="round"/>
+        <g id="tranen" style="display:none" fill="#6fc3ff"><path d="M168 126 q-8 14 0 18 q8 -4 0 -18"/><path d="M232 126 q-8 14 0 18 q8 -4 0 -18"/></g>
+      </g>
+    </g>
+
+    <g id="luierlaag"></g>
+    <g id="spullen"></g>
+    <g id="fx" pointer-events="none"></g>
+  </svg>
+
+  <div id="start">
+    <h1>👶 Pamper Paniek</h1>
+    <p>Verschoon de baby voor de tijd om is.<br>Sleep, veeg en tik met je vinger.</p>
+    <p>Pas op: de baby werkt niet mee!</p>
+    <button id="startknop">Start</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const svg = $('s');
+const TIJDEN = [60, 50, 42, 36];
+let level = 1, rest = 60, max = 60, fase = 'wacht', chaos = null, klok = null;
+let drag = null, tapes = [false, false], vegen = [], poeder = 0, chaosPlan = [], ctijd = null, houd = 0, tikken = 0, talkStart = 0;
+
+function el(tag, attrs, ouder){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (ouder) ouder.appendChild(e);
+  return e;
+}
+function html(id, inhoud){ $(id).innerHTML = inhoud; }
+function punt(e){
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
+function zeg(t){ $('opdracht').textContent = t; }
+function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
+let audio = null;
+function toon(f, duur, type){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duur);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + duur);
+  } catch(e){}
+}
+const goed = () => { toon(660, .12); setTimeout(() => toon(880, .18), 90); buzz(30); };
+const fout = () => { toon(150, .35, 'sawtooth'); buzz([80, 40, 80]); };
+
+/* ---------- tekeningen ---------- */
+const LUIER_ACHTER = 'M128 268 Q200 254 272 268 L258 322 Q232 340 226 372 Q200 382 174 372 Q168 340 142 322 Z';
+const LUIER_DICHT  = 'M145 262 Q200 250 255 262 L260 302 Q232 318 224 356 Q200 368 176 356 Q168 318 140 302 Z';
+function tape(x, y, zijde){
+  const g = el('g', {transform:`translate(${x} ${y})`});
+  el('rect', {x:-20, y:-11, width:40, height:22, rx:5, fill:'#3fa7d6', stroke:'#2478a3', 'stroke-width':2}, g);
+  el('circle', {cx: zijde * -8, cy:0, r:4, fill:'#fff'}, g);
+  return g;
+}
+function tekenLuier(){
+  const L = $('luierlaag'); L.innerHTML = '';
+  const g = el('g', {filter:'url(#schaduw)'}, L);
+  if (fase === 'open'){
+    el('path', {d:LUIER_DICHT, fill:'url(#luier)', stroke:'#c3c9d4', 'stroke-width':2}, g);
+    el('path', {d:'M178 310 q22 30 44 0', fill:'#d9c25a', opacity:.55, filter:'url(#waas)'}, g);
+    el('rect', {x:160, y:270, width:80, height:14, rx:7, fill:'#f2b632'}, g);
+    [[152,281,-1],[248,281,1]].forEach(([x,y,z], i) => { if (!tapes[i]){ g.appendChild(tape(x, y, z)); el('circle', {cx:x, cy:y, r:26, fill:'none', stroke:'#fff', 'stroke-width':3, 'stroke-dasharray':'6 6'}, g); } });
+  }
+  if (fase === 'weg'){
+    const dy = drag && drag.wat === 'vuil' ? drag : null;
+    const v = el('g', dy ? {transform:`translate(${drag.x - 200} ${drag.y - 320})`} : {}, g);
+    el('path', {d:LUIER_ACHTER, fill:'url(#luier)', stroke:'#c3c9d4', 'stroke-width':2}, v);
+    el('ellipse', {cx:200, cy:338, rx:36, ry:26, fill:'#8b6a2e'}, v);
+    el('ellipse', {cx:188, cy:330, rx:17, ry:12, fill:'#6f5020'}, v);
+    el('text', {x:248, y:276, 'font-size':22}, v).textContent = '💨';
+    doekje(g);
+  }
+  if (fase === 'veeg' || fase === 'nieuw'){
+    doekje(g);
+    vegen.forEach(v => { if (v.a > 0) el('ellipse', {cx:v.x, cy:v.y, rx:15, ry:11, fill:'#8b6a2e', opacity:v.a}, L); });
+  }
+  if (['poeder','dicht','tapes','klaar'].includes(fase)){
+    if (fase === 'poeder' || fase === 'dicht'){
+      el('path', {d:LUIER_ACHTER, fill:'url(#luier)', stroke:'#c3c9d4', 'stroke-width':2}, g);
+      doekje(g);
+      for (let i = 0; i < poeder * 14; i++) el('circle', {cx:160 + (i * 37) % 80, cy:268 + (i * 23) % 40, r:4, fill:'#fff', opacity:.85}, g);
+    }
+    if (fase === 'dicht'){
+      const y = drag && drag.wat === 'flap' ? Math.max(285, Math.min(390, drag.y)) : 390;
+      el('path', {d:`M172 372 Q200 382 228 372 L246 ${y} Q200 ${y + 16} 154 ${y} Z`, fill:'#eef1f6', stroke:'#b8c0cd', 'stroke-width':2}, g);
+      el('rect', {x:170, y:y - 12, width:60, height:12, rx:6, fill:'#f2b632'}, g);
+      el('text', {x:200, y:y + 36, 'font-size':30, 'text-anchor':'middle'}, g).textContent = '👆';
+    }
+    if (fase === 'tapes' || fase === 'klaar'){
+      el('path', {d:LUIER_DICHT, fill:'url(#luier)', stroke:'#c3c9d4', 'stroke-width':2}, g);
+      el('rect', {x:160, y:270, width:80, height:14, rx:7, fill:'#f2b632'}, g);
+      el('text', {x:200, y:322, 'font-size':26, 'text-anchor':'middle'}, g).textContent = '🦆';
+      [-1, 1].forEach((z, i) => {
+        const vast = tapes[i];
+        let x = vast ? 200 + z * 40 : 200 + z * 112, y = 292;
+        if (drag && drag.wat === 'tape' && drag.i === i){ x = drag.x; y = drag.y; }
+        if (!vast){
+          el('path', {d:`M${200 + z * 56} 280 L${x} ${y}`, stroke:'#dfe3ea', 'stroke-width':14}, g);
+          el('circle', {cx:200 + z * 40, cy:292, r:19, fill:'none', stroke:'#2478a3', 'stroke-width':3, 'stroke-dasharray':'6 6'}, g);
+        }
+        g.appendChild(tape(x, y, z));
+      });
+    }
+  }
+}
+function doekje(g){
+  el('path', {d:'M170 292 Q200 282 230 292 L222 350 Q200 362 178 350 Z', fill:'#f9d9e3', stroke:'#e2a9bc', 'stroke-width':2, id:'doek'}, g);
+  el('text', {x:200, y:328, 'font-size':18, 'text-anchor':'middle'}, g).textContent = '⭐';
+}
+
+function tekenSpullen(){
+  const g = $('spullen'); g.innerHTML = '';
+  const actief = {weg:'bak', veeg:'doos', nieuw:'stapel', poeder:'bus'}[fase];
+  const gloed = (x, y, wie) => { if (actief === wie) el('circle', {cx:x, cy:y, r:52, fill:'#fff6b0', opacity:.85}, g); };
+  // luieremmer
+  gloed(52, 505, 'bak');
+  el('path', {d:'M22 484 h60 l-6 62 h-48 z', fill:'#8d9aa8'}, g);
+  el('rect', {x:16, y:472, width:72, height:14, rx:6, fill:'#66737f'}, g);
+  el('text', {x:52, y:526, 'font-size':24, 'text-anchor':'middle'}, g).textContent = '🗑️';
+  // doos met doekjes
+  gloed(150, 510, 'doos');
+  el('rect', {x:114, y:490, width:74, height:46, rx:12, fill:'#5aa9e6'}, g);
+  el('ellipse', {cx:151, cy:492, rx:22, ry:7, fill:'#dff0ff'}, g);
+  el('path', {d:'M141 492 q4 -26 14 -18 q10 4 6 18z', fill:'#fff'}, g);
+  el('text', {x:151, y:526, 'font-size':13, 'font-weight':800, 'text-anchor':'middle', fill:'#fff'}, g).textContent = 'DOEKJES';
+  // stapel schone luiers
+  gloed(255, 510, 'stapel');
+  [0, 1, 2].forEach(i => el('rect', {x:220, y:522 - i * 15, width:70, height:14, rx:6, fill:'#fff', stroke:'#b8c0cd', 'stroke-width':2}, g));
+  el('rect', {x:240, y:492, width:30, height:7, rx:3, fill:'#f2b632'}, g);
+  // talkpoeder
+  gloed(350, 505, 'bus');
+  el('rect', {x:329, y:482, width:42, height:64, rx:12, fill:'#f7a8c4'}, g);
+  el('rect', {x:338, y:468, width:24, height:16, rx:5, fill:'#fff'}, g);
+  el('text', {x:350, y:520, 'font-size':13, 'font-weight':800, 'text-anchor':'middle'}, g).textContent = 'TALK';
+  // wat je vasthoudt
+  if (drag && drag.wat === 'wipe') el('path', {d:`M${drag.x - 28} ${drag.y - 20} q28 -10 56 0 l-4 38 q-24 10 -48 0 z`, fill:'#fff', stroke:'#9fc9ea', 'stroke-width':2}, g);
+  if (drag && drag.wat === 'schoon') el('path', {d:LUIER_ACHTER, fill:'url(#luier)', stroke:'#8fb4e0', 'stroke-width':3, transform:`translate(${drag.x - 200} ${drag.y - 320})`, opacity:.92}, g);
+}
+function teken(){ tekenLuier(); tekenSpullen(); }
+
+const TEKST = {
+  open:'Maak de twee plakstrips los (tik erop)',
+  weg:'Bah! Sleep de vuile luier naar de luieremmer',
+  veeg:'Neem een doekje uit de doos en veeg alles schoon',
+  nieuw:'Sleep een schone luier onder de billetjes',
+  poeder:'Tik 3 keer op de talkpoeder',
+  dicht:'Trek de voorkant van de luier omhoog',
+  tapes:'Sleep beide plakstrips naar de cirkels'
+};
+function naar(f){
+  fase = f; drag = null;
+  if (f === 'open') tapes = [false, false];
+  if (f === 'veeg') vegen = [[163,285],[237,287],[158,330],[244,332],[182,268],[220,266]].map(([x, y]) => ({x, y, a:.9}));
+  if (f === 'poeder') poeder = 0;
+  if (f === 'tapes') tapes = [false, false];
+  if (TEKST[f] && !chaos) zeg(TEKST[f]);
+  teken();
+}
+
+/* ---------- bediening ---------- */
+svg.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const p = punt(e);
+  try { svg.setPointerCapture(e.pointerId); } catch(err){}
+  if (chaos) return chaosNeer(p);
+  if (fase === 'open'){
+    [[152,281],[248,281]].forEach(([x, y], i) => { if (!tapes[i] && dist(p, x, y) < 34){ tapes[i] = true; goed(); } });
+    if (tapes[0] && tapes[1]) return naar('weg');
+  }
+  if (fase === 'weg' && dist(p, 200, 330) < 75) drag = {wat:'vuil', x:p.x, y:p.y};
+  if (fase === 'veeg' && dist(p, 150, 505) < 60) drag = {wat:'wipe', x:p.x, y:p.y};
+  if (fase === 'nieuw' && dist(p, 255, 515) < 60) drag = {wat:'schoon', x:p.x, y:p.y};
+  if (fase === 'poeder' && dist(p, 350, 505) < 55){
+    poeder++; toon(320, .08, 'triangle'); wolkje(200, 290);
+    if (poeder >= 3){ goed(); return naar('dicht'); }
+  }
+  if (fase === 'dicht' && p.y > 340 && Math.abs(p.x - 200) < 80) drag = {wat:'flap', x:p.x, y:p.y};
+  if (fase === 'tapes') [-1, 1].forEach((z, i) => { if (!tapes[i] && !drag && dist(p, 200 + z * 112, 292) < 38) drag = {wat:'tape', i, x:p.x, y:p.y}; });
+  teken();
+});
+svg.addEventListener('pointermove', e => {
+  const p = punt(e);
+  if (chaos === 'talk' && e.buttons) return veegTalk(p);
+  if (!drag || chaos) return;
+  drag.x = p.x; drag.y = p.y;
+  if (drag.wat === 'wipe'){
+    vegen.forEach(v => { if (v.a > 0 && dist(p, v.x, v.y) < 30){ v.a -= .09; if (v.a <= .05){ v.a = 0; toon(900, .07); } } });
+    if (vegen.every(v => v.a === 0)){ goed(); return naar('nieuw'); }
+  }
+  teken();
+});
+function los(){
+  houd = 0;
+  if (!drag || chaos) return;
+  const d = drag; drag = null;
+  if (d.wat === 'vuil' && dist(d, 52, 505) < 80){ goed(); return naar('veeg'); }
+  if (d.wat === 'schoon' && dist(d, 200, 320) < 70){ goed(); return naar('poeder'); }
+  if (d.wat === 'flap' && d.y < 310){ goed(); return naar('tapes'); }
+  if (d.wat === 'tape'){
+    const z = d.i ? 1 : -1;
+    if (dist(d, 200 + z * 40, 292) < 36){ tapes[d.i] = true; goed(); }
+    if (tapes[0] && tapes[1]) return gelukt();
+  }
+  teken();
+}
+svg.addEventListener('pointerup', los);
+svg.addEventListener('pointercancel', los);
+
+/* ---------- chaos ---------- */
+function gezicht(stemming){
+  const m = $('mond');
+  if (stemming === 'huil'){ m.setAttribute('d', 'M184 154 Q200 136 216 154 Q200 164 184 154Z'); $('tranen').style.display = ''; }
+  else if (stemming === 'blij'){ m.setAttribute('d', 'M178 139 Q200 170 222 139 Z'); $('tranen').style.display = 'none'; }
+  else { m.setAttribute('d', 'M182 141 Q200 158 218 141'); $('tranen').style.display = 'none'; }
+}
+function startChaos(soort){
+  if (chaos || fase === 'wacht' || fase === 'klaar') return;
+  // een plas kan alleen als er geen dichte luier omheen zit
+  if (soort === 'plas' && !['weg','veeg','nieuw','poeder'].includes(fase)) soort = 'trap';
+  chaos = soort; drag = null; houd = 0; tikken = 0;
+  $('hud').classList.add('alarm'); gezicht('huil'); buzz(200); toon(520, .4, 'square');
+  $('fx').innerHTML = '';
+  teken();
+  if (soort === 'plas'){
+    zeg('PLAS! Houd je vinger 2 seconden op het doekje!');
+    const g = el('g', {}, $('fx'));
+    el('path', {d:'M200 312 Q250 150 322 250', fill:'none', stroke:'#f6d21f', 'stroke-width':9, 'stroke-linecap':'round', 'stroke-dasharray':'14 9', id:'straal'}, g);
+    [[322,262,13],[306,276,7],[340,270,6]].forEach(([x,y,r]) => el('circle', {cx:x, cy:y, r, fill:'#f6d21f', opacity:.85}, g));
+  }
+  if (soort === 'talk'){
+    zeg('TALKWOLK! Veeg het poeder weg!');
+    const g = el('g', {}, $('fx'));
+    for (let x = 30; x < 400; x += 48) for (let y = 40; y < 460; y += 48)
+      el('circle', {cx:x + Math.random() * 16, cy:y + Math.random() * 16, r:38 + Math.random() * 8, fill:'#fff', opacity:.93, filter:'url(#waas)'}, g);
+    talkStart = g.childElementCount;
+  }
+  if (soort === 'trap'){
+    zeg('De baby spartelt! Tik 5 keer op het buikje om te kietelen.');
+    svg.classList.add('wild');
+    el('circle', {cx:200, cy:240, r:36, fill:'none', stroke:'#b3262e', 'stroke-width':4, 'stroke-dasharray':'8 8', id:'kietel'}, $('fx'));
+  }
+  const begin = Date.now(), duur = 6000;
+  clearInterval(ctijd);
+  let frame = 0;
+  ctijd = setInterval(() => {
+    frame++;
+    if (chaos === 'plas'){
+      const s = $('straal'); if (s) s.setAttribute('stroke-dashoffset', -frame * 9);
+      if (houd && Date.now() - houd > 1600) return eindChaos(true);
+    }
+    if (chaos === 'trap' && frame % 8 === 0){
+      const dx = Math.random() * 60 - 30, dy = Math.random() * 30 - 15;
+      $('babyG').style.transform = `translate(${dx}px,${dy}px)`;
+      $('luierlaag').style.transform = `translate(${dx}px,${dy}px)`;
+      const k = $('kietel'); if (k){ k.setAttribute('cx', 200 + dx); k.setAttribute('cy', 240 + dy); }
+    }
+    if (Date.now() - begin > duur) eindChaos(false);
+  }, 80);
+}
+function chaosNeer(p){
+  if (chaos === 'plas' && dist(p, 200, 318) < 60) houd = Date.now();
+  if (chaos === 'talk') veegTalk(p);
+  if (chaos === 'trap'){
+    const k = $('kietel');
+    if (k && dist(p, +k.getAttribute('cx'), +k.getAttribute('cy')) < 60){
+      tikken++; toon(700 + tikken * 60, .1); zeg(`Kietel, kietel! ${tikken} van 5`);
+      if (tikken >= 5) eindChaos(true);
+    }
+  }
+}
+function veegTalk(p){
+  const g = $('fx').firstChild; if (!g) return;
+  [...g.children].forEach(c => { if (dist(p, +c.getAttribute('cx'), +c.getAttribute('cy')) < 46) c.remove(); });
+  if (g.childElementCount < talkStart * .25) eindChaos(true);
+}
+function eindChaos(ok){
+  clearInterval(ctijd);
+  chaos = null; houd = 0;
+  $('fx').innerHTML = ''; svg.classList.remove('wild'); $('hud').classList.remove('alarm');
+  $('babyG').style.transform = ''; $('luierlaag').style.transform = '';
+  gezicht('lach');
+  if (ok) goed(); else { fout(); rest = Math.max(1, rest - 5); toonTijd(); }
+  zeg((ok ? '' : 'Te laat: 5 seconden straf. ') + (TEKST[fase] || ''));
+  teken();
+}
+
+/* ---------- spelverloop ---------- */
+function toonTijd(){
+  $('tijd').textContent = Math.ceil(rest);
+  $('vul').style.width = (rest / max * 100) + '%';
+  $('vul').style.background = rest > max * .5 ? '#2a9d5c' : rest > max * .25 ? '#f2b632' : '#d62828';
+}
+function start(){
+  $('start').style.display = 'none';
+  max = rest = TIJDEN[Math.min(level, TIJDEN.length) - 1];
+  chaos = null; clearInterval(ctijd); clearInterval(klok);
+  $('level').textContent = 'Luier ' + level;
+  $('fx').innerHTML = ''; svg.classList.remove('wild'); $('hud').classList.remove('alarm');
+  gezicht('lach'); toonTijd(); naar('open');
+  const soorten = ['plas','talk','trap'].sort(() => Math.random() - .5);
+  chaosPlan = [{na:.22, s:soorten[0]}, {na:.55, s:soorten[1]}];
+  if (level > 1) chaosPlan.push({na:.75, s:soorten[2]});
+  let vorige = Date.now();
+  klok = setInterval(() => {
+    const nu = Date.now(); rest -= (nu - vorige) / 1000; vorige = nu;
+    if (rest <= 0){ rest = 0; toonTijd(); return verloren(); }
+    toonTijd();
+    if (chaosPlan[0] && 1 - rest / max >= chaosPlan[0].na && !chaos && !drag) startChaos(chaosPlan.shift().s);
+    if (!chaos && rest < max * .25) gezicht('huil');
+  }, 200);
+}
+function einde(titel, tekst, knop){
+  setTimeout(() => {
+    html('start', `<h1>${titel}</h1><p>${tekst}</p><button id="startknop">${knop}</button>`);
+    $('startknop').onclick = start;
+    $('start').style.display = 'flex';
+  }, 1800);
+}
+function gelukt(){
+  clearInterval(klok); naar('klaar'); gezicht('blij'); zeg('Gelukt! Wat een blije baby!');
+  [0, 1, 2, 3, 4, 5].forEach(i => setTimeout(() => {
+    const h = el('text', {x:110 + Math.random() * 180, y:230 + Math.random() * 80, 'font-size':34, class:'hart'}, $('fx'));
+    h.textContent = '❤️';
+  }, i * 180));
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => toon(f, .25), i * 130));
+  const gebruikt = Math.round(max - rest);
+  level++;
+  einde('🎉 Gelukt!', `Luier verschoond in <b>${gebruikt} seconden</b>.<br>De volgende keer is de baby nog ongeduldiger.`, 'Volgende luier');
+}
+function verloren(){
+  clearInterval(klok); clearInterval(ctijd); chaos = null; drag = null; fase = 'wacht';
+  svg.classList.remove('wild'); $('babyG').style.transform = ''; $('luierlaag').style.transform = '';
+  $('fx').innerHTML = ''; gezicht('huil'); zeg('De tijd is om!'); fout();
+  einde('😭 Te laat!', 'De huilmeter is ontploft. Probeer het opnieuw.', 'Opnieuw');
+}
+function wolkje(x, y){
+  for (let i = 0; i < 9; i++){
+    const c = el('circle', {cx:x - 40 + Math.random() * 80, cy:y - 20 + Math.random() * 40, r:8 + Math.random() * 10, fill:'#fff', opacity:.9, class:'pof'}, $('fx'));
+    setTimeout(() => c.remove(), 750);
+  }
+}
+$('startknop').onclick = start;
+gezicht('lach'); teken();
+</script>
+</body>
+</html>
