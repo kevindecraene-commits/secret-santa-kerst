@@ -128,6 +128,12 @@
   </section>
 
   <section>
+    <h2>Fotoopdracht <span id="pts-op"></span></h2>
+    <p class="hint">Schrijf een opdracht. Kelly ziet hem op haar scherm, maakt de foto en stuurt die naar jou. Goedgekeurd = 10 pt.</p>
+    <div class="row"><input id="op-tekst" placeholder="bv. een foto met een kerstmuts op" style="flex:1"><button class="gold" data-act="start-opdracht">Start opdracht</button></div>
+    <div class="lab" id="op-lijst" style="margin-top:6px"></div>
+  </section>
+  <section>
     <h2>6. Foto's van Kelly</h2>
     <p class="hint">Komen binnen zodra Kelly ze stuurt. Bij gekke bekken starten de stemmen vanzelf.</p>
     <div class="fotos" id="fotos"></div>
@@ -338,6 +344,9 @@ function handleFoto(m, kanaal){
     if (type === 'zoek'){
       return commit('Foto van Kelly (zoektocht: ' + label + ')');
     }
+    if (type === 'opdracht'){
+      return commit('Fotoopdracht van Kelly: ' + label);
+    }
     if (type === 'bekken'){
       const row = {id: uid(), naam: 'Kelly', filter: label, votes: {}, url: m.url};
       S.bekken.push(row);
@@ -378,7 +387,8 @@ function scores(){
   const L = S.lied;
   const l = Number(L.titel) + Number(L.refrein) + Number(L.coupletten) + (publiekOk() ? 5 : 0);
   const o = S.antwoorden.reduce((a, x) => a + Number(x.punten || 0), 0);
-  return {b, z, k, p, l, o, t: b + z + k + p + l + o};
+  const op = S.fotos.filter(f => f.type === 'opdracht' && f.status === true).length * 10;
+  return {b, z, k, p, l, o, op, t: b + z + k + p + l + o + op};
 }
 function scale(max, current, attrs){
   let h = '';
@@ -448,7 +458,7 @@ function renderFotos(){
     <div>
       <img src="${esc(f.url)}" alt="">
       <div class="lab">${esc(f.type)}: ${esc(f.label)}</div>
-      ${f.type === 'zoek' ? `<div><button class="${f.status === true ? 'ok' : ''}" data-act="foto-ok" data-id="${f.id}">OK</button><button class="${f.status === false ? 'no' : ''}" data-act="foto-nok" data-id="${f.id}">Niet ok</button></div>` : ''}
+      ${(f.type === 'zoek' || f.type === 'opdracht') ? `<div><button class="${f.status === true ? 'ok' : ''}" data-act="foto-ok" data-id="${f.id}">OK</button><button class="${f.status === false ? 'no' : ''}" data-act="foto-nok" data-id="${f.id}">Niet ok</button></div>` : ''}
     </div>`).join('') || '<p class="hint">Nog geen foto\'s.</p>';
 }
 function renderVoorstellen(){
@@ -567,6 +577,9 @@ function render(){
   $('total').textContent = s.t;
   $('pts-b').textContent = s.b + ' pt';
   $('pts-z').textContent = s.z + ' pt';
+  $('pts-op').textContent = s.op + ' pt';
+  const ops = S.fotos.filter(f => f.type === 'opdracht');
+  $('op-lijst').innerHTML = ops.length ? ops.map(f => (f.status === true ? '✅ ' : f.status === false ? '❌ ' : '• ') + esc(f.label)).join('<br>') : 'Nog geen fotoopdrachten.';
   $('pts-k').textContent = s.k + ' pt';
   $('pts-p').textContent = s.p + ' pt';
   $('pts-l').textContent = s.l + ' pt';
@@ -704,6 +717,12 @@ document.addEventListener('click', e => {
       S.bekkenTeller = 0;
       send({t:'start', o:'bekken'}, 'kelly'); startSpel('bekken');
       return commit('Gekke bekken gestart bij Kelly (minimaal 10 foto\'s)');
+    case 'start-opdracht': {
+      const tekst = ($('op-tekst').value || '').trim();
+      if (!tekst) return;
+      send({t:'start', o:'opdracht', tekst}, 'kelly');
+      return commit('Fotoopdracht gestart bij Kelly: ' + tekst);
+    }
     case 'start-lied': send({t:'start', o:'lied'}, 'kelly'); startSpel('lied'); return commit('Lied-opdracht gestart bij Kelly');
     case 'start-pamper': return startTimer();
 
@@ -760,6 +779,7 @@ document.addEventListener('click', e => {
       if (!f) return;
       const ok = a === 'foto-ok';
       f.status = ok;
+      if (f.type === 'opdracht') return commit((ok ? 'Fotoopdracht goedgekeurd: ' : 'Fotoopdracht afgekeurd: ') + f.label);
       const z = S.zoek.find(x => x.naam === f.label);
       if (z){ z.ok = ok; send({t: ok ? 'zoek-ok' : 'zoek-nok', naam: z.naam}, 'kelly'); }
       else if (ok){ S.zoek.push({naam: f.label, ok: true, getoond: true}); send({t:'zoek-ok', naam: f.label}, 'kelly'); }

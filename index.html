@@ -108,6 +108,17 @@
 </div>
 
 <!-- 5. Lied -->
+<div class="view" id="v-opdracht">
+  <h1>Fotoopdracht</h1>
+  <div class="card center">
+    <div class="muted">Opdracht van Kevin:</div>
+    <div id="opdracht-tekst" style="font-size:22px;font-weight:700;margin-top:6px"></div>
+  </div>
+  <div class="stage"><video id="opvid" playsinline muted></video></div>
+  <button class="gold" onclick="opdrachtFoto()">Maak de foto</button>
+  <p class="center muted" id="onote"></p>
+</div>
+
 <div class="view" id="v-lied">
   <h1>5. Lied schrijven</h1>
   <p class="muted">Bedenk een titel, een refrein en 3 coupletregels. ChatGPT mag als hulplijn.</p>
@@ -196,7 +207,7 @@ let broodjesKlaar = 0;
 function show(id){
   huidigScherm = id;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
-  if (id !== 'zoek' && id !== 'bekken') camOff();
+  if (id !== 'zoek' && id !== 'bekken' && id !== 'opdracht') camOff();
 }
 
 async function camOn(vid, facing){
@@ -240,6 +251,12 @@ function start(m){
       break;
     case 'pamper': rest = 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
     case 'lied': show('lied'); break;
+    case 'opdracht':
+      opdrachtTekst = m.tekst || '';
+      $('opdracht-tekst').textContent = opdrachtTekst;
+      $('onote').textContent = '';
+      show('opdracht'); camOn($('opvid'), 'user');
+      break;
   }
 }
 
@@ -579,10 +596,24 @@ function tekenGezichtsfilter(ctx, lm, w, h, naam){
 }
 
 /* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
+let opdrachtTekst = '';
+function opdrachtFoto(){
+  if (!$('opvid').videoWidth){ $('onote').textContent = 'Camera is nog niet klaar. Wacht even en probeer opnieuw.'; return; }
+  const tekst = opdrachtTekst;
+  let n = 3;
+  midden('<div class="big">' + n + '</div><div class="klein">' + esc(tekst) + '</div>');
+  const teller = setInterval(() => {
+    n--;
+    if (n > 0){ midden('<div class="big">' + n + '</div><div class="klein">' + esc(tekst) + '</div>'); return; }
+    clearInterval(teller);
+    stuurFoto('opdracht', tekst);
+    midden('<div class="big">✓</div><div class="klein">Verstuurd</div><div>Kevin kijkt ernaar</div>', 7500);
+  }, 1000);
+}
 function stuurFoto(type, label){
   if (type === 'zoek' && !label){ $('znote').textContent = 'Kies eerst een voorwerp met "Ik toon het".'; return; }
-  const vid = type === 'zoek' ? $('zoekvid') : $('bekvid');
-  const noteEl = type === 'zoek' ? $('znote') : $('bnote');
+  const vid = type === 'zoek' ? $('zoekvid') : type === 'opdracht' ? $('opvid') : $('bekvid');
+  const noteEl = type === 'zoek' ? $('znote') : type === 'opdracht' ? $('onote') : $('bnote');
   if (!vid.videoWidth){ noteEl.textContent = 'Camera is nog niet klaar.'; return; }
   const c = document.createElement('canvas');
   const schaal = Math.min(1, 640 / vid.videoWidth);
