@@ -577,11 +577,15 @@ document.addEventListener('click', e => {
 
 /* ===== Start ===== */
 load();
+render();
 $('url-kelly').textContent = KELLY_URL;
 $('url-gast').textContent = GAST_URL;
-new QRCode($('qr-kelly'), {text: KELLY_URL, width: 140, height: 140});
-new QRCode($('qr-gast'), {text: GAST_URL, width: 140, height: 140});
-render();
+try {
+  if (window.QRCode){
+    new QRCode($('qr-kelly'), {text: KELLY_URL, width: 140, height: 140});
+    new QRCode($('qr-gast'), {text: GAST_URL, width: 140, height: 140});
+  }
+} catch(e){}
 </script>
 </body>
 </html>
