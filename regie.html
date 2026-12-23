@@ -46,6 +46,7 @@
 <body>
 <header>
   <h1>Regie · Secret Santa</h1>
+  <div id="status" class="lab" style="background:#fff;color:#7a6f66;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600">● Kelly: wachten op verbinding</div>
   <div class="total">Totaal: <span id="total">0</span> pt</div>
 </header>
 
@@ -229,8 +230,23 @@ function luister(pad, kanaal){
 luister(TOPIC_KELLY, 'kelly');
 luister(TOPIC_GAST, 'gast');
 
+let kellyLaatst = 0, kellyScherm = '', kellyGestart = '';
+const SCHERM_NAAM = {broodje:'broodjesrush', zoek:'zoektocht', bekken:'gekke bekken', pamper:'pamper-timer', lied:'liedje', wacht:'wachtscherm'};
+function kellyStatus(){
+  const el = $('status'); if (!el) return;
+  const online = kellyLaatst && (Date.now() - kellyLaatst) < 25000;
+  if (!online){ el.style.color = '#7a6f66'; el.textContent = '● Kelly offline'; return; }
+  const naam = SCHERM_NAAM[kellyScherm] || kellyScherm;
+  if (kellyScherm === 'wacht'){ el.style.color = '#c9962b'; el.textContent = '● Kelly online · wachtscherm'; }
+  else { el.style.color = '#1f6b3a'; el.textContent = '● Spel bezig: ' + naam; }
+}
+setInterval(kellyStatus, 2000);
+
 function handleKelly(m){
   switch (m.t){
+    case 'hartslag':
+      kellyLaatst = Date.now(); kellyScherm = m.scherm || 'wacht';
+      return;
     case 'broodje-bestelling':
       S.bro.order = m.bestelling; S.bro.live = [];
       return commit('Kelly krijgt bestelling: ' + m.bestelling);

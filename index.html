@@ -173,7 +173,9 @@ function send(o){
   DB.ref(TOPIC).push(o).catch(() => {});
 }
 
+let huidigScherm = 'wacht';
 function show(id){
+  huidigScherm = id;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
   if (id !== 'zoek' && id !== 'bekken') camOff();
 }
@@ -368,6 +370,11 @@ function chaos(e){
 }
 
 /* ===== Verbinding ===== */
+
+/* Hartslag: laat de regie zien dat Kelly's pagina online is */
+function hartslag(){ DB.ref(TOPIC).push({t:'hartslag', scherm: huidigScherm, van:'game', ts: Date.now()}).catch(() => {}); }
+hartslag();
+setInterval(hartslag, 10000);
 DB.ref(TOPIC).orderByChild('ts').startAt(START).on('child_added', snap => {
   const m = snap.val();
   if (m && m.van === 'regie') onRegie(m);
