@@ -153,11 +153,25 @@
 
 <footer>Punten tellen zichzelf op en blijven bewaard in deze browser.</footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ===== Instellingen ===== */
-const TOPIC_KELLY = 'kerst-kelly-verander-1';   // alleen Kelly en jij
-const TOPIC_GAST  = 'kerst-gast-verander-2';    // alleen gasten en jij
+const FB = {
+  apiKey: "AIzaSyBQUlElvo_xGM7MCmkWfIb0i7i1JpgRrBc",
+  authDomain: "secret-santa-kerst.firebaseapp.com",
+  databaseURL: "https://secret-santa-kerst-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "secret-santa-kerst",
+  storageBucket: "secret-santa-kerst.firebasestorage.app",
+  messagingSenderId: "1036709797331",
+  appId: "1:1036709797331:web:ce00bdfa1c612430d72326"
+};
+const TOPIC_KELLY = 'kelly';   // pad in de database: alleen Kelly en jij
+const TOPIC_GAST  = 'gast';    // pad in de database: alleen gasten en jij
+firebase.initializeApp(FB);
+const DB = firebase.database();
+const START = Date.now();
 const KELLY_URL = new URL('index.html', location.href).href;
 const GAST_URL  = new URL('gast.html', location.href).href;
 
@@ -195,24 +209,20 @@ function load(){
 }
 function save(){ try { localStorage.setItem('secretsanta-regie', JSON.stringify(S)); } catch(e){} }
 
-/* ===== Verzenden en ontvangen ===== */
+/* ===== Verzenden en ontvangen (Firebase) ===== */
 function send(o, kanaal){
   o.van = 'regie';
-  const topic = kanaal === 'gast' ? TOPIC_GAST : TOPIC_KELLY;
-  fetch('https://ntfy.sh/' + topic, {method:'POST', body: JSON.stringify(o)}).catch(() => log('Verzenden mislukt'));
+  o.ts = Date.now();
+  DB.ref(kanaal === 'gast' ? TOPIC_GAST : TOPIC_KELLY).push(o).catch(() => log('Verzenden mislukt'));
 }
-function luister(topic, kanaal){
-  const es = new EventSource('https://ntfy.sh/' + topic + '/sse');
-  es.onmessage = ev => {
-    try {
-      const d = JSON.parse(ev.data);
-      if (d.event !== 'message') return;
-      if (d.attachment && d.attachment.url){ handleFoto(d, kanaal); return; }
-      const m = JSON.parse(d.message);
-      if (kanaal === 'kelly' && m.van === 'game') handleKelly(m);
-      if (kanaal === 'gast'  && m.van === 'gast') handleGast(m);
-    } catch(e){}
-  };
+function luister(pad, kanaal){
+  DB.ref(pad).orderByChild('ts').startAt(START).on('child_added', snap => {
+    const m = snap.val();
+    if (!m) return;
+    if (m.t === 'foto'){ handleFoto(m, kanaal); return; }
+    if (kanaal === 'kelly' && m.van === 'game') handleKelly(m);
+    if (kanaal === 'gast'  && m.van === 'gast') handleGast(m);
+  });
 }
 luister(TOPIC_KELLY, 'kelly');
 luister(TOPIC_GAST, 'gast');
@@ -269,18 +279,16 @@ function handleGast(m){
   }
 }
 
-function handleFoto(d, kanaal){
-  const parts = decodeURIComponent(d.message || '').split('|');
+function handleFoto(m, kanaal){
   if (kanaal === 'kelly'){
-    const type = parts[0], label = parts[1] || '';
-    S.fotos.unshift({id: uid(), type, label, url: d.attachment.url, status: null});
+    const type = m.type, label = m.label || '';
+    S.fotos.unshift({id: uid(), type, label, url: m.url, status: null});
     S.fotos = S.fotos.slice(0, 16);
     if (type === 'zoek'){
-      // alleen de foto tonen, Kevin beslist
       return commit('Foto van Kelly (zoektocht: ' + label + ')');
     }
     if (type === 'bekken'){
-      const row = {id: uid(), naam: 'Kelly', filter: label, votes: {}, url: d.attachment.url};
+      const row = {id: uid(), naam: 'Kelly', filter: label, votes: {}, url: m.url};
       S.bekken.push(row);
       S.bekkenTeller = (S.bekkenTeller || 0) + 1;
       send({t:'bekken-stem', id: row.id, naam: 'Kelly', filter: label, url: row.url}, 'gast');
@@ -289,10 +297,10 @@ function handleFoto(d, kanaal){
     return;
   }
   // foto van een gast als antwoord
-  const naam = parts[1] || 'onbekend', id = parts[2] || '';
-  const op = S.opdrachten.find(o => String(o.id) === id);
+  const naam = m.naam || 'onbekend', id = m.id || '';
+  const op = S.opdrachten.find(o => String(o.id) === String(id));
   if (op) op.status = 'klaar';
-  S.antwoorden.push({id: uid(), naam, tekst: '', url: d.attachment.url, punten: 0, opdr: op ? op.tekst : ''});
+  S.antwoorden.push({id: uid(), naam, tekst: '', url: m.url, punten: 0, opdr: op ? op.tekst : ''});
   commit('Foto-antwoord van ' + naam);
 }
 

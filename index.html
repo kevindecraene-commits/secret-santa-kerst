@@ -116,10 +116,23 @@
 <!-- Chaos-effecten (door Kevin) -->
 <div id="chaos"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-/* ===== Instellingen: zet exact dezelfde TOPIC in regie.html ===== */
-const TOPIC = 'kerst-kelly-verander-1';   // zelfde als TOPIC_KELLY in regie.html
-const BASE  = 'https://ntfy.sh/' + TOPIC;
+const FB = {
+  apiKey: "AIzaSyBQUlElvo_xGM7MCmkWfIb0i7i1JpgRrBc",
+  authDomain: "secret-santa-kerst.firebaseapp.com",
+  databaseURL: "https://secret-santa-kerst-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "secret-santa-kerst",
+  storageBucket: "secret-santa-kerst.firebasestorage.app",
+  messagingSenderId: "1036709797331",
+  appId: "1:1036709797331:web:ce00bdfa1c612430d72326"
+};
+firebase.initializeApp(FB);
+const DB = firebase.database();
+const START = Date.now();
+const TOPIC = 'kelly';   // zelfde als TOPIC_KELLY in regie.html
+
 
 const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
 const FILTERS = {snor:'🥸', bril:'🤓', kroon:'👑', hoed:'🎩', geen:''};
@@ -151,7 +164,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 function send(o){
   o.van = 'game';
-  fetch(BASE, {method:'POST', body: JSON.stringify(o)}).catch(() => {});
+  o.ts = Date.now();
+  DB.ref(TOPIC).push(o).catch(() => {});
 }
 
 function show(id){
@@ -265,19 +279,14 @@ function stuurFoto(type, label){
     ctx.fillText(FILTERS[label], c.width / 2, c.height * 0.3);
   }
   noteEl.textContent = 'Foto wordt verstuurd…';
-  c.toBlob(async b => {
-    try {
-      await fetch(BASE, {
-        method: 'PUT',
-        headers: {'Filename': 'foto.jpg', 'Message': encodeURIComponent(type + '|' + (label || 'geen'))},
-        body: b
-      });
-      noteEl.textContent = 'Verstuurd! Kevin kijkt ernaar.';
-      if (type === 'bekken'){ bekkenFotos++; updateBteller(); }
-    } catch(e){
-      noteEl.textContent = 'Versturen mislukt, probeer opnieuw.';
-    }
-  }, 'image/jpeg', 0.8);
+  try {
+    const data = c.toDataURL('image/jpeg', 0.6);
+    send({t:'foto', type, label: label || 'geen', url: data});
+    noteEl.textContent = 'Verstuurd! Kevin kijkt ernaar.';
+    if (type === 'bekken'){ bekkenFotos++; updateBteller(); }
+  } catch(e){
+    noteEl.textContent = 'Versturen mislukt, probeer opnieuw.';
+  }
 }
 
 /* ===== 4. Pamper-paniek ===== */
@@ -312,15 +321,10 @@ function chaos(e){
 }
 
 /* ===== Verbinding ===== */
-const es = new EventSource(BASE + '/sse');
-es.onmessage = ev => {
-  try {
-    const d = JSON.parse(ev.data);
-    if (d.event !== 'message') return;
-    const m = JSON.parse(d.message);
-    if (m.van === 'regie') onRegie(m);
-  } catch(e){}
-};
+DB.ref(TOPIC).orderByChild('ts').startAt(START).on('child_added', snap => {
+  const m = snap.val();
+  if (m && m.van === 'regie') onRegie(m);
+});
 /* Lokale klok: telt elke seconde af, Kevin stuurt alleen af en toe een correctie */
 setInterval(() => {
   if (rest > 0 && !pamperDone && $('v-pamper').classList.contains('on')){ rest--; renderPamper(); }

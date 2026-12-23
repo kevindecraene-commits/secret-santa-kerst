@@ -80,10 +80,23 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-/* ===== Instellingen: zet exact dezelfde TOPIC_GAST in regie.html ===== */
-const TOPIC_GAST = 'kerst-gast-verander-2';
-const BASE = 'https://ntfy.sh/' + TOPIC_GAST;
+const FB = {
+  apiKey: "AIzaSyBQUlElvo_xGM7MCmkWfIb0i7i1JpgRrBc",
+  authDomain: "secret-santa-kerst.firebaseapp.com",
+  databaseURL: "https://secret-santa-kerst-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "secret-santa-kerst",
+  storageBucket: "secret-santa-kerst.firebasestorage.app",
+  messagingSenderId: "1036709797331",
+  appId: "1:1036709797331:web:ce00bdfa1c612430d72326"
+};
+firebase.initializeApp(FB);
+const DB = firebase.database();
+const START = Date.now();
+const TOPIC_GAST = 'gast';
+
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,7 +107,8 @@ let opdrachtId = null;
 function send(o){
   o.van = 'gast';
   o.naam = naam;
-  fetch(BASE, {method:'POST', body: JSON.stringify(o)}).catch(() => {});
+  o.ts = Date.now();
+  DB.ref(TOPIC_GAST).push(o).catch(() => {});
 }
 
 function inloggen(){
@@ -116,16 +130,10 @@ function laatZien(id){
 }
 
 /* ===== Berichten van Kevin ===== */
-const es = new EventSource(BASE + '/sse');
-es.onmessage = ev => {
-  try {
-    const d = JSON.parse(ev.data);
-    if (d.event !== 'message' || (d.attachment && d.attachment.url)) return;
-    const m = JSON.parse(d.message);
-    if (m.van !== 'regie') return;
-    onRegie(m);
-  } catch(e){}
-};
+DB.ref(TOPIC_GAST).orderByChild('ts').startAt(START).on('child_added', snap => {
+  const m = snap.val();
+  if (m && m.van === 'regie') onRegie(m);
+});
 
 function onRegie(m){
   switch (m.t){
@@ -178,6 +186,22 @@ function stuurAntwoord(){
   $('antwoord-note').textContent = 'Verstuurd! Kevin kijkt ernaar.';
 }
 
+function verklein(file){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, 640 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL('image/jpeg', 0.6));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 function fotoAntwoord(){
   const input = document.createElement('input');
   input.type = 'file';
@@ -188,11 +212,8 @@ function fotoAntwoord(){
     if (!f) return;
     $('antwoord-note').textContent = 'Foto wordt verstuurd…';
     try {
-      await fetch(BASE, {
-        method: 'PUT',
-        headers: {'Filename': 'antwoord.jpg', 'Message': encodeURIComponent('gast|' + naam + '|' + opdrachtId)},
-        body: f
-      });
+      const data = await verklein(f);
+      send({t:'foto', id: opdrachtId, url: data});
       $('antwoord-note').textContent = 'Foto verstuurd! Kevin kijkt ernaar.';
     } catch(e){
       $('antwoord-note').textContent = 'Versturen mislukt, probeer opnieuw.';
