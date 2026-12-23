@@ -78,6 +78,7 @@
     <h2>2. Zoektocht (camera) <span id="pts-z"></span></h2>
     <p class="hint">Kelly stuurt een foto. Jij klikt OK of Niet ok. Goed = 5 pt.</p>
     <button class="ok" data-act="start-zoek">Start zoektocht</button>
+    <div id="zoek-foto" style="margin-top:6px"></div>
     <div id="zoek" style="margin-top:6px"></div>
     <div style="margin-top:8px">
       <input id="zoek-new" placeholder="nieuw voorwerp">
@@ -377,7 +378,17 @@ function scale(max, current, attrs){
 }
 
 /* ===== Weergave ===== */
+function renderZoekFoto(){
+  const el = $('zoek-foto'); if (!el) return;
+  const f = S.fotos.find(x => x.type === 'zoek');
+  if (!f){ el.innerHTML = '<p class="hint">Nog geen zoektocht-foto. Die verschijnt hier groot zodra Kelly hem stuurt.</p>'; return; }
+  el.innerHTML = `
+    <div class="lab">Laatste foto: <b>${esc(f.label)}</b></div>
+    <img src="${esc(f.url)}" alt="" style="width:100%;max-height:320px;object-fit:contain;background:#2a2420;border-radius:10px;display:block;margin:4px 0">
+    <div><button class="${f.status === true ? 'ok' : ''}" data-act="foto-ok" data-id="${f.id}">OK (5 pt)</button><button class="${f.status === false ? 'no' : ''}" data-act="foto-nok" data-id="${f.id}">Niet ok</button></div>`;
+}
 function renderZoek(){
+  renderZoekFoto();
   $('zoek').innerHTML = S.zoek.map((i, n) => `
     <div class="row">
       <span class="name">${esc(i.naam)} ${i.getoond ? '👀' : ''}</span>

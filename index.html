@@ -36,9 +36,13 @@
   @keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(5px,-5px)}50%{transform:translate(-5px,5px)}75%{transform:translate(4px,4px)}100%{transform:translate(0,0)}}
   @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
   .laag{animation:drop .35s ease-out}
+  #midden{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(40,30,20,.82);color:#fff;text-align:center;z-index:50;padding:24px;font-size:22px;line-height:1.4}
+  #midden .big{font-size:160px;font-weight:800;line-height:1}
+  #midden .klein{font-size:26px;font-weight:700}
 </style>
 </head>
 <body>
+<div id="midden"></div>
 
 <!-- Wachtscherm -->
 <div class="view on" id="v-wacht">
@@ -369,16 +373,29 @@ function renderZoek(){
     return `<div class="row"><span>${esc(n)} ${mark}</span><button class="gold" onclick="toon(${i})">Ik toon het</button></div>`;
   }).join('') || '<p class="muted">Nog geen opdracht.</p>';
 }
+let middenTimer = null;
+function midden(html, duurMs){
+  clearTimeout(middenTimer);
+  $('midden').innerHTML = html;
+  $('midden').style.display = 'flex';
+  if (duurMs) middenTimer = setTimeout(middenWeg, duurMs);
+}
+function middenWeg(){ $('midden').style.display = 'none'; }
 function toon(i){
   curZoek = zoekItems[i];
   send({t:'zoek-toon', naam: curZoek});
+  if (!$('zoekvid').videoWidth){
+    midden('<div class="klein">Camera is nog niet klaar.<br>Wacht even en tik opnieuw.</div>', 4000);
+    return;
+  }
   let n = 3;
-  $('znote').textContent = 'Houd ' + curZoek + ' voor de camera. Foto over ' + n + '...';
+  midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>');
   const teller = setInterval(() => {
     n--;
-    if (n > 0){ $('znote').textContent = 'Houd ' + curZoek + ' voor de camera. Foto over ' + n + '...'; return; }
+    if (n > 0){ midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>'); return; }
     clearInterval(teller);
     stuurFoto('zoek', curZoek);
+    midden('<div class="big">✓</div><div class="klein">Verstuurd: ' + esc(curZoek) + '</div><div>Kevin kijkt ernaar</div>', 15000);
   }, 1000);
 }
 
