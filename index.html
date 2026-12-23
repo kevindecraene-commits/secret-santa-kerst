@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Secret Santa – Kelly</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#1f6b3a;color:#fff;min-height:100vh}
+  .view{display:none;padding:16px;min-height:100vh}
+  .view.on{display:block}
+  h1{font-size:22px;margin:6px 0 10px}
+  .card{background:#fbf6ec;color:#2a2420;border-radius:16px;padding:14px;margin:10px 0}
+  .muted{color:#7a6f66;font-size:14px}
+  button{font:inherit;font-size:17px;border:0;border-radius:12px;padding:12px 16px;margin:4px;background:#fff;color:#1f6b3a;cursor:pointer}
+  button:disabled{opacity:.5}
+  button.red{background:#b3262e;color:#fff}
+  button.gold{background:#c9962b;color:#fff}
+  .chip{display:inline-block;padding:10px 14px;margin:4px;border-radius:999px;background:#fff;color:#2a2420;border:2px solid transparent;font-size:16px}
+  .chip.on{background:#c9962b;color:#fff;border-color:#c9962b}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #e5dccd;color:#2a2420}
+  .row:last-child{border-bottom:none}
+  textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #d8cfbf;margin:4px 0;color:#2a2420}
+  label{display:block;font-weight:700;margin-top:8px;color:#2a2420}
+  video{width:100%;border-radius:16px;background:#000;display:block}
+  .stage{position:relative}
+  .overlay{position:absolute;left:0;right:0;top:6%;text-align:center;font-size:110px;pointer-events:none;line-height:1}
+  .big{font-size:72px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0}
+  .center{text-align:center}
+  .wacht{font-size:64px;text-align:center;margin-top:30vh}
+  #chaos{position:fixed;inset:0;display:none;z-index:50;align-items:center;justify-content:center;text-align:center;font-size:26px;font-weight:800;padding:24px;pointer-events:none}
+  #chaos.show{display:flex}
+  #chaos.talk{background:rgba(255,255,255,.94);color:#2a2420}
+  #chaos.plas{background:rgba(255,230,80,.9);color:#2a2420}
+  #chaos.beweeg{background:rgba(179,38,46,.9);animation:shake .25s infinite}
+  @keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(5px,-5px)}50%{transform:translate(-5px,5px)}75%{transform:translate(4px,4px)}100%{transform:translate(0,0)}}
+</style>
+</head>
+<body>
+
+<!-- Wachtscherm -->
+<div class="view on" id="v-wacht">
+  <h1>Hoi Kelly!</h1>
+  <div class="wacht">🎄</div>
+  <p class="center">Wacht op de volgende opdracht…</p>
+</div>
+
+<!-- 1. Broodjesrush -->
+<div class="view" id="v-broodje">
+  <h1>1. Broodjesrush</h1>
+  <div class="card">
+    <div class="muted">Bestelling:</div>
+    <div id="bestelling" style="font-size:20px;font-weight:700;margin-top:4px"></div>
+  </div>
+  <div class="card">
+    <div class="muted">Kies de ingrediënten (in het broodje):</div>
+    <div id="ingr"></div>
+    <div class="muted" style="margin-top:8px">Jouw broodje: <span id="gekozen">niets</span></div>
+  </div>
+  <button class="gold" onclick="klaarBroodje()">Broodje klaar</button>
+  <p id="res" class="center" style="font-weight:700"></p>
+</div>
+
+<!-- 2. Zoektocht (camera) -->
+<div class="view" id="v-zoek">
+  <h1>2. Zoektocht</h1>
+  <p class="muted">Zoek het voorwerp, houd het voor de camera en tik op "Ik toon het".</p>
+  <div class="stage"><video id="zoekvid" playsinline muted></video></div>
+  <div class="card" id="zoeklijst"></div>
+  <button class="gold" onclick="stuurFoto('zoek', curZoek)">Stuur foto naar Kevin</button>
+  <p class="center muted" id="znote"></p>
+</div>
+
+<!-- 3. Gekke bekken (camera) -->
+<div class="view" id="v-bekken">
+  <h1>3. Gekke bekken</h1>
+  <p class="muted">Kies een filter en trek een gek bekje. Kevin geeft je punten.</p>
+  <div class="stage">
+    <video id="bekvid" playsinline muted></video>
+    <div class="overlay" id="overlay"></div>
+  </div>
+  <div class="card" id="filters"></div>
+  <button class="gold" onclick="stuurFoto('bekken', curFilter)">Stuur foto naar Kevin</button>
+  <p class="center muted" id="bnote"></p>
+  <p class="center" id="bteller">Foto's: 0 (minimaal 10)</p>
+  <button class="gold" id="bklaar" disabled onclick="klaarBekken()">Klaar met gekke bekken</button>
+</div>
+
+<!-- 4. Pamper-paniek -->
+<div class="view" id="v-pamper">
+  <h1>4. Pamper-paniek</h1>
+  <p class="muted">Ververs de pamper voor de tijd op is!</p>
+  <div class="big" id="rest">60s</div>
+  <div class="center">
+    <button class="gold" id="pklaar" onclick="pamperKlaar()">Pamper klaar!</button>
+  </div>
+  <p class="center muted" id="pnote"></p>
+</div>
+
+<!-- 5. Lied -->
+<div class="view" id="v-lied">
+  <h1>5. Lied schrijven</h1>
+  <p class="muted">Bedenk een titel, een refrein en 3 coupletregels. ChatGPT mag als hulplijn.</p>
+  <div class="card">
+    <label for="lt">Titel</label>
+    <textarea id="lt" rows="1"></textarea>
+    <label for="lr">Refrein</label>
+    <textarea id="lr" rows="3"></textarea>
+    <label for="lg">3 regels (couplet)</label>
+    <textarea id="lg" rows="3"></textarea>
+  </div>
+  <button class="gold" onclick="verstuurLied()">Verstuur naar Kevin</button>
+  <p class="center" id="lnote"></p>
+</div>
+
+<!-- Chaos-effecten (door Kevin) -->
+<div id="chaos"></div>
+
+<script>
+/* ===== Instellingen: zet exact dezelfde TOPIC in regie.html ===== */
+const TOPIC = 'kerst-kelly-verander-1';   // zelfde als TOPIC_KELLY in regie.html
+const BASE  = 'https://ntfy.sh/' + TOPIC;
+
+const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
+const FILTERS = {snor:'🥸', bril:'🤓', kroon:'👑', hoed:'🎩', geen:''};
+
+let stream = null;
+let rest = 60;
+let pamperDone = false;
+let order = [];
+let sel = new Set();
+let zoekItems = [];
+let zoekStatus = {};
+let chaosT = null;
+let curZoek = null;
+let curFilter = 'geen';
+let bekkenFotos = 0;
+
+function updateBteller(){
+  $('bteller').textContent = "Foto's: " + bekkenFotos + ' (minimaal 10)';
+  $('bklaar').disabled = bekkenFotos < 10;
+}
+function klaarBekken(){
+  send({t:'bekken-klaar', aantal: bekkenFotos});
+  $('bnote').textContent = 'Klaar! Kevin telt de stemmen.';
+  $('bklaar').disabled = true;
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function send(o){
+  o.van = 'game';
+  fetch(BASE, {method:'POST', body: JSON.stringify(o)}).catch(() => {});
+}
+
+function show(id){
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
+  if (id !== 'zoek' && id !== 'bekken') camOff();
+}
+
+async function camOn(vid, facing){
+  camOff();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode: facing}, audio: false});
+    vid.srcObject = stream;
+    await vid.play();
+  } catch(e) {
+    alert('Camera niet beschikbaar. Geef toestemming in je browser.');
+  }
+}
+function camOff(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+}
+
+/* ===== Berichten van Kevin ===== */
+function onRegie(m){
+  switch (m.t){
+    case 'start':    start(m); break;
+    case 'zoek-ok':  zoekStatus[m.naam] = true;  renderZoek(); break;
+    case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
+    case 'tick':     rest = m.rest; renderPamper(); break;
+    // (de klok loopt ook lokaal, zie hieronder)
+    case 'effect':   chaos(m.e); break;
+    case 'stop':     show('wacht'); break;
+  }
+}
+
+function start(m){
+  switch (m.o){
+    case 'broodje': newOrder(); show('broodje'); break;
+    case 'zoek':
+      zoekItems = m.items || []; zoekStatus = {};
+      renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
+      break;
+    case 'bekken':
+      renderFilters(); $('overlay').textContent = '';
+      bekkenFotos = 0; updateBteller();
+      show('bekken'); camOn($('bekvid'), 'user');
+      break;
+    case 'pamper': rest = 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
+    case 'lied': show('lied'); break;
+  }
+}
+
+/* ===== 1. Broodjesrush ===== */
+function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function newOrder(){
+  order = shuffle(INGR).slice(0, 3);
+  sel = new Set();
+  $('res').textContent = '';
+  renderBroodje();
+}
+function pick(i){ sel.has(i) ? sel.delete(i) : sel.add(i); renderBroodje(); }
+function renderBroodje(){
+  $('bestelling').textContent = order.join(' + ');
+  $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.has(i)?'on':''}" onclick="pick('${i}')">${esc(i)}</button>`).join('');
+  $('gekozen').textContent = sel.size ? [...sel].join(', ') : 'niets';
+}
+function klaarBroodje(){
+  const ok = sel.size === order.length && order.every(i => sel.has(i));
+  send({t:'broodje', ok, bestelling: order.join(', '), gekozen: [...sel].join(', ') || 'niets'});
+  $('res').textContent = ok ? 'Goed gedaan! Wacht op de volgende opdracht.' : 'Net niet helemaal goed. Wacht op de volgende opdracht.';
+}
+
+/* ===== 2. Zoektocht ===== */
+function renderZoek(){
+  $('zoeklijst').innerHTML = zoekItems.map((n, i) => {
+    const s = zoekStatus[n];
+    const mark = s === true ? '✅' : s === false ? '❌' : '';
+    return `<div class="row"><span>${esc(n)} ${mark}</span><button class="gold" onclick="toon(${i})">Ik toon het</button></div>`;
+  }).join('') || '<p class="muted">Nog geen opdracht.</p>';
+}
+function toon(i){
+  curZoek = zoekItems[i];
+  $('znote').textContent = 'Voorwerp: ' + curZoek + '. Stuur nu een foto als je wil.';
+  send({t:'zoek-toon', naam: curZoek});
+}
+
+/* ===== 3. Gekke bekken ===== */
+function renderFilters(){
+  $('filters').innerHTML = Object.keys(FILTERS).map(k =>
+    `<button class="chip" onclick="pickFilter('${k}')">${k}</button>`).join('');
+}
+function pickFilter(k){
+  curFilter = k;
+  $('overlay').textContent = FILTERS[k] || '';
+}
+
+/* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
+function stuurFoto(type, label){
+  if (type === 'zoek' && !label){ $('znote').textContent = 'Kies eerst een voorwerp met "Ik toon het".'; return; }
+  const vid = type === 'zoek' ? $('zoekvid') : $('bekvid');
+  const noteEl = type === 'zoek' ? $('znote') : $('bnote');
+  if (!vid.videoWidth){ noteEl.textContent = 'Camera is nog niet klaar.'; return; }
+  const c = document.createElement('canvas');
+  c.width = vid.videoWidth; c.height = vid.videoHeight;
+  const ctx = c.getContext('2d');
+  if (type === 'bekken'){ ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(vid, 0, 0, c.width, c.height);
+  if (type === 'bekken' && FILTERS[label]){
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = Math.round(c.height * 0.25) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(FILTERS[label], c.width / 2, c.height * 0.3);
+  }
+  noteEl.textContent = 'Foto wordt verstuurd…';
+  c.toBlob(async b => {
+    try {
+      await fetch(BASE, {
+        method: 'PUT',
+        headers: {'Filename': 'foto.jpg', 'Message': encodeURIComponent(type + '|' + (label || 'geen'))},
+        body: b
+      });
+      noteEl.textContent = 'Verstuurd! Kevin kijkt ernaar.';
+      if (type === 'bekken'){ bekkenFotos++; updateBteller(); }
+    } catch(e){
+      noteEl.textContent = 'Versturen mislukt, probeer opnieuw.';
+    }
+  }, 'image/jpeg', 0.8);
+}
+
+/* ===== 4. Pamper-paniek ===== */
+function renderPamper(){
+  $('rest').textContent = rest > 0 ? rest + 's' : 'Tijd op!';
+  $('pklaar').disabled = pamperDone || rest <= 0;
+}
+function pamperKlaar(){
+  pamperDone = true;
+  send({t:'pamper-klaar', rest});
+  $('pnote').textContent = 'Klaar! Kevin telt het.';
+  renderPamper();
+}
+
+/* ===== 5. Lied ===== */
+function verstuurLied(){
+  const t = $('lt').value.trim(), r = $('lr').value.trim(), g = $('lg').value.trim();
+  if (!t || !r || !g){ $('lnote').textContent = 'Vul titel, refrein en 3 regels in.'; return; }
+  send({t:'lied', titel: t, refrein: r, regels: g});
+  $('lnote').textContent = 'Verstuurd! Kevin zorgt voor de muziek.';
+}
+
+/* ===== Chaos-effecten ===== */
+function chaos(e){
+  const el = $('chaos');
+  const tekst = {talkpoeder:'Talkpoeder! Het scherm is vol…', plas:'Plasmoment! Even wachten…', beweeg:'De baby beweegt weg!'}[e] || '';
+  const klasse = {talkpoeder:'talk', plas:'plas', beweeg:'beweeg'}[e] || '';
+  el.className = 'show ' + klasse;
+  el.textContent = tekst;
+  clearTimeout(chaosT);
+  chaosT = setTimeout(() => { el.className = ''; el.textContent = ''; }, 6000);
+}
+
+/* ===== Verbinding ===== */
+const es = new EventSource(BASE + '/sse');
+es.onmessage = ev => {
+  try {
+    const d = JSON.parse(ev.data);
+    if (d.event !== 'message') return;
+    const m = JSON.parse(d.message);
+    if (m.van === 'regie') onRegie(m);
+  } catch(e){}
+};
+/* Lokale klok: telt elke seconde af, Kevin stuurt alleen af en toe een correctie */
+setInterval(() => {
+  if (rest > 0 && !pamperDone && $('v-pamper').classList.contains('on')){ rest--; renderPamper(); }
+}, 1000);
+renderPamper();
+</script>
+</body>
+</html>

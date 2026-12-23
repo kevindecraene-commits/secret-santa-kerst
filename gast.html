@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Secret Santa – Gasten</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#1f6b3a;color:#fff;min-height:100vh}
+  .wrap{max-width:520px;margin:0 auto;padding:16px}
+  h1{font-size:22px;margin:8px 0}
+  .card{background:#fbf6ec;color:#2a2420;border-radius:16px;padding:14px;margin:12px 0}
+  .muted{color:#7a6f66;font-size:14px}
+  button{font:inherit;font-size:17px;border:0;border-radius:12px;padding:12px 16px;margin:4px;background:#fff;color:#1f6b3a;cursor:pointer}
+  button.gold{background:#c9962b;color:#fff}
+  button.red{background:#b3262e;color:#fff}
+  button.on{background:#c9962b;color:#fff}
+  .scale button{padding:10px 12px;margin:3px;min-width:44px}
+  input,textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #d8cfbf;margin:4px 0;color:#2a2420}
+  .hide{display:none!important}
+  .tekst{background:#fff;border-radius:10px;padding:10px;white-space:pre-wrap;color:#2a2420;font-size:15px}
+  .big{font-size:56px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+  .done{font-weight:700;color:#1f6b3a}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Inloggen met naam -->
+  <div id="v-login">
+    <h1>Welkom op het feest!</h1>
+    <div class="card">
+      <p class="muted" style="margin-top:0">Vul je naam in zodat Kevin weet wie je bent.</p>
+      <input id="naam" placeholder="Je naam" maxlength="30">
+      <button class="gold" onclick="inloggen()">Ga verder</button>
+    </div>
+  </div>
+
+  <!-- Gast-scherm -->
+  <div id="v-gast" class="hide">
+    <h1 id="hoi"></h1>
+    <p class="muted">Hier verschijnen je opdrachten en stemmen. Blijf deze pagina openhouden.</p>
+
+    <div id="opdracht-kaart" class="card hide">
+      <div class="muted">Jouw mini-opdracht</div>
+      <div id="opdracht-tekst" style="font-size:20px;font-weight:700;margin:6px 0"></div>
+      <div class="big" id="opdracht-timer"></div>
+      <textarea id="antwoord" rows="2" placeholder="Je antwoord (tekst)"></textarea>
+      <button class="gold" onclick="stuurAntwoord()">Verstuur antwoord</button>
+      <button onclick="fotoAntwoord()">Stuur foto</button>
+      <p class="muted" id="antwoord-note"></p>
+    </div>
+
+    <div id="bekken-kaart" class="card hide">
+      <div class="muted">Gekke bekken: geef een score van 0 tot 10</div>
+      <div style="font-size:20px;font-weight:700;margin:6px 0" id="bekken-naam"></div>
+      <img id="bekken-foto" alt="" style="width:100%;border-radius:12px;margin:6px 0;display:none">
+      <div class="scale" id="bekken-scale"></div>
+      <p class="done" id="bekken-done"></p>
+    </div>
+
+    <div id="lied-kaart" class="card hide">
+      <div class="muted">Lied van Kelly. Vind je dat het geslaagd is?</div>
+      <div class="tekst" id="lied-tekst"></div>
+      <button class="gold" onclick="stemLied(1)">Ja, geslaagd</button>
+      <button class="red" onclick="stemLied(0)">Nee</button>
+      <p class="done" id="lied-done"></p>
+    </div>
+
+    <div id="voorstel-kaart" class="card hide">
+      <div class="muted">Stel een voorwerp voor voor de zoektocht. Kevin kiest of hij het toevoegt.</div>
+      <input id="voorstel" placeholder="bv. een kerstmuts" maxlength="60">
+      <button class="gold" onclick="stuurVoorstel()">Stuur voorstel</button>
+      <p class="done" id="voorstel-note"></p>
+    </div>
+
+    <div id="wacht" class="card">
+      <p class="center" style="text-align:center">🎄 Wacht op de volgende opdracht of stemronde…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Instellingen: zet exact dezelfde TOPIC_GAST in regie.html ===== */
+const TOPIC_GAST = 'kerst-gast-verander-2';
+const BASE = 'https://ntfy.sh/' + TOPIC_GAST;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let naam = null;
+let timerId = null;
+let opdrachtId = null;
+
+function send(o){
+  o.van = 'gast';
+  o.naam = naam;
+  fetch(BASE, {method:'POST', body: JSON.stringify(o)}).catch(() => {});
+}
+
+function inloggen(){
+  const n = $('naam').value.trim();
+  if (!n){ return; }
+  naam = n;
+  try { localStorage.setItem('secretsanta-gastnaam', n); } catch(e){}
+  send({t:'join'});
+  toonGast();
+}
+function toonGast(){
+  $('v-login').classList.add('hide');
+  $('v-gast').classList.remove('hide');
+  $('hoi').textContent = 'Hoi ' + naam + '!';
+}
+
+function laatZien(id){
+  ['opdracht-kaart','bekken-kaart','lied-kaart','wacht'].forEach(k => $(k).classList.toggle('hide', k !== id));
+}
+
+/* ===== Berichten van Kevin ===== */
+const es = new EventSource(BASE + '/sse');
+es.onmessage = ev => {
+  try {
+    const d = JSON.parse(ev.data);
+    if (d.event !== 'message' || (d.attachment && d.attachment.url)) return;
+    const m = JSON.parse(d.message);
+    if (m.van !== 'regie') return;
+    onRegie(m);
+  } catch(e){}
+};
+
+function onRegie(m){
+  switch (m.t){
+    case 'opdracht':
+      if (m.aan !== naam) return;
+      startOpdracht(m);
+      break;
+    case 'bekken-stem':
+      startBekken(m);
+      break;
+    case 'lied-stem':
+      startLied(m);
+      break;
+    case 'stop':
+      stopTimer(); laatZien('wacht');
+      break;
+    case 'fase':
+      $('voorstel-kaart').classList.toggle('hide', m.fase !== 'broodje');
+      break;
+  }
+}
+
+function stuurVoorstel(){
+  const t = $('voorstel').value.trim();
+  if (!t){ $('voorstel-note').textContent = 'Typ eerst een voorwerp.'; return; }
+  send({t:'voorstel', tekst: t});
+  $('voorstel').value = '';
+  $('voorstel-note').textContent = 'Voorstel verstuurd: ' + t;
+}
+
+/* ===== Mini-opdracht ===== */
+function startOpdracht(m){
+  opdrachtId = m.id;
+  $('opdracht-tekst').textContent = m.tekst;
+  $('antwoord').value = '';
+  $('antwoord-note').textContent = '';
+  laatZien('opdracht-kaart');
+  let rest = Number(m.secs) || 60;
+  stopTimer();
+  const toon = () => { $('opdracht-timer').textContent = rest > 0 ? rest + 's' : 'Tijd op!'; };
+  toon();
+  timerId = setInterval(() => { if (rest > 0){ rest--; toon(); } else stopTimer(); }, 1000);
+}
+function stopTimer(){ if (timerId){ clearInterval(timerId); timerId = null; } }
+
+function stuurAntwoord(){
+  const t = $('antwoord').value.trim();
+  if (!t){ $('antwoord-note').textContent = 'Typ eerst een antwoord.'; return; }
+  send({t:'antwoord', id: opdrachtId, tekst: t});
+  $('antwoord-note').textContent = 'Verstuurd! Kevin kijkt ernaar.';
+}
+
+function fotoAntwoord(){
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.capture = 'environment';
+  input.onchange = async () => {
+    const f = input.files[0];
+    if (!f) return;
+    $('antwoord-note').textContent = 'Foto wordt verstuurd…';
+    try {
+      await fetch(BASE, {
+        method: 'PUT',
+        headers: {'Filename': 'antwoord.jpg', 'Message': encodeURIComponent('gast|' + naam + '|' + opdrachtId)},
+        body: f
+      });
+      $('antwoord-note').textContent = 'Foto verstuurd! Kevin kijkt ernaar.';
+    } catch(e){
+      $('antwoord-note').textContent = 'Versturen mislukt, probeer opnieuw.';
+    }
+  };
+  input.click();
+}
+
+/* ===== Gekke bekken stemmen ===== */
+function startBekken(m){
+  $('bekken-naam').textContent = m.naam + (m.filter && m.filter !== 'geen' ? ' · ' + m.filter : '');
+  $('bekken-done').textContent = '';
+  const foto = $('bekken-foto');
+  if (m.url){ foto.src = m.url; foto.style.display = 'block'; } else { foto.removeAttribute('src'); foto.style.display = 'none'; }
+  const sc = $('bekken-scale');
+  sc.innerHTML = '';
+  for (let v = 0; v <= 10; v++){
+    const b = document.createElement('button');
+    b.textContent = v;
+    b.onclick = () => {
+      send({t:'stem', ref: 'bekken:' + m.id, v});
+      [...sc.children].forEach(x => x.classList.toggle('on', x === b));
+      $('bekken-done').textContent = 'Stem verstuurd: ' + v + '. Je mag veranderen.';
+    };
+    sc.appendChild(b);
+  }
+  laatZien('bekken-kaart');
+}
+
+/* ===== Lied beoordelen ===== */
+function startLied(m){
+  $('lied-tekst').textContent = m.titel + '\n\nRefrein:\n' + m.refrein + '\n\n' + m.regels;
+  $('lied-done').textContent = '';
+  laatZien('lied-kaart');
+}
+function stemLied(v){
+  send({t:'stem', ref: 'lied', v});
+  $('lied-done').textContent = v ? 'Ja, bedankt!' : 'Nee, bedankt!';
+}
+
+/* ===== Start: onthou de naam als je al bent ingelogd ===== */
+try {
+  const bewaard = localStorage.getItem('secretsanta-gastnaam');
+  if (bewaard){ $('naam').value = bewaard; naam = bewaard; send({t:'join'}); toonGast(); }
+} catch(e){}
+</script>
+</body>
+</html>
