@@ -271,6 +271,9 @@ setInterval(kellyStatus, 2000);
 
 function handleKelly(m){
   switch (m.t){
+    case 'pamper-straf':
+      S.pamper.rest = Math.max(0, S.pamper.rest - (Number(m.secs) || 5));
+      return commit('Kelly miste een chaos-moment: -' + (Number(m.secs) || 5) + ' sec op de pamper-timer');
     case 'hartslag':
       kellyLaatst = Date.now(); kellyScherm = m.scherm || 'wacht';
       return;

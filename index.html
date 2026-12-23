@@ -39,10 +39,19 @@
   #midden{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(40,30,20,.82);color:#fff;text-align:center;z-index:50;padding:24px;font-size:22px;line-height:1.4}
   #midden .big{font-size:160px;font-weight:800;line-height:1}
   #midden .klein{font-size:26px;font-weight:700}
+  #ontwijk{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:70;padding:24px;text-align:center;touch-action:none;user-select:none;overflow:hidden}
+  #o-doel{display:none;position:absolute;width:120px;height:120px;border-radius:50%;font-size:56px;padding:0;transform:translate(-50%,-50%)}
+  #p-speelveld{position:relative;height:190px;margin:10px 0;border-radius:14px;background:#fbf6ec;border:1px dashed var(--line)}
+  #p-knop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:12px 14px;max-width:90%;transition:left .25s, top .25s}
 </style>
 </head>
 <body>
 <div id="midden"></div>
+<div id="ontwijk">
+  <div id="o-tekst" style="font-size:24px;font-weight:800;max-width:520px"></div>
+  <div id="o-info" style="font-size:44px;font-weight:800;margin:14px 0"></div>
+  <button id="o-doel" class="gold">👶</button>
+</div>
 
 <!-- Wachtscherm -->
 <div class="view on" id="v-wacht">
@@ -99,10 +108,13 @@
 <!-- 4. Pamper-paniek -->
 <div class="view" id="v-pamper">
   <h1>4. Pamper-paniek</h1>
-  <p class="muted">Ververs de pamper voor de tijd op is!</p>
+  <p class="muted">Verschoon de baby voordat de tijd om is. Hoe verder je komt, hoe ongeduldiger de baby.</p>
   <div class="big" id="rest">60s</div>
-  <div class="center">
-    <button class="gold" id="pklaar" onclick="pamperKlaar()">Pamper klaar!</button>
+  <div class="card center">
+    <div style="font-size:56px">👶</div>
+    <div id="p-stap" style="font-size:19px;font-weight:700;margin:6px 0"></div>
+    <div class="muted" id="p-level"></div>
+    <div id="p-speelveld"><button class="gold" id="p-knop" onclick="pamperStap()"></button></div>
   </div>
   <p class="center muted" id="pnote"></p>
 </div>
@@ -232,7 +244,7 @@ function onRegie(m){
     case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
     case 'tick':     rest = m.rest; renderPamper(); break;
     // (de klok loopt ook lokaal, zie hieronder)
-    case 'effect':   chaos(m.e); break;
+    case 'effect':   ontwijk(m.e); break;
     case 'stop':     show('wacht'); break;
   }
 }
@@ -249,7 +261,7 @@ function start(m){
       bekkenFotos = 0; updateBteller();
       show('bekken'); bekkenCamAan();
       break;
-    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; $('pnote').textContent = ''; renderPamper(); show('pamper'); break;
+    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; pLevel = 1; $('pnote').textContent = ''; pamperNieuweLuier(); renderPamper(); show('pamper'); break;
     case 'lied': show('lied'); break;
     case 'opdracht':
       opdrachtTekst = m.tekst || '';
@@ -639,15 +651,103 @@ function stuurFoto(type, label){
 }
 
 /* ===== 4. Pamper-paniek ===== */
+let pLevel = 1, pStap = 0, pStapTotaal = 3, pWiebel = null;
+const STAPPEN = ['Haal de vuile luier eraf', 'Veeg het billetje schoon', 'Schuif de nieuwe luier eronder', 'Plak de tapes vast'];
 function renderPamper(){
   $('rest').textContent = rest > 0 ? rest + 's' : 'Tijd op!';
-  $('pklaar').disabled = pamperDone || rest <= 0;
+  $('p-knop').disabled = rest <= 0;
 }
-function pamperKlaar(){
-  pamperDone = true;
-  send({t:'pamper-klaar', rest});
-  $('pnote').textContent = 'Klaar! Kevin telt het.';
-  renderPamper();
+function pamperNieuweLuier(){
+  pStap = 0;
+  pStapTotaal = Math.min(3 + (pLevel - 1), 6);
+  $('p-level').textContent = 'Luier ' + pLevel + ' · ' + pStapTotaal + ' stappen';
+  pamperToonStap();
+}
+function pamperToonStap(){
+  const tekst = STAPPEN[pStap % STAPPEN.length];
+  const knop = $('p-knop');
+  $('p-stap').textContent = 'Stap ' + (pStap + 1) + ' van ' + pStapTotaal + ': ' + tekst;
+  knop.textContent = tekst;
+  clearInterval(pWiebel); pWiebel = null;
+  knop.style.left = '50%'; knop.style.top = '50%';
+  // vanaf level 2 wiebelt de baby bij het plakken: de knop springt van plek
+  if (tekst.startsWith('Plak') && pLevel >= 2){
+    pWiebel = setInterval(() => {
+      knop.style.left = (15 + Math.random() * 70) + '%';
+      knop.style.top = (20 + Math.random() * 60) + '%';
+    }, 900);
+  }
+}
+function pamperStap(){
+  if (rest <= 0 || ontwijkBezig) return;
+  pStap++;
+  if (pStap >= pStapTotaal){
+    if (!pamperDone){
+      pamperDone = true;
+      send({t:'pamper-klaar', rest});
+      $('pnote').textContent = 'Luier klaar binnen de tijd! Kevin telt het.';
+    } else {
+      $('pnote').textContent = 'Luier ' + pLevel + ' klaar! De baby wordt ongeduldiger…';
+    }
+    pLevel++;
+    pamperNieuweLuier();
+    return;
+  }
+  pamperToonStap();
+}
+
+/* ===== Chaos-momenten: kelly moet ze zelf oplossen ===== */
+let ontwijkBezig = false;
+function ontwijk(e){
+  if (ontwijkBezig || huidigScherm !== 'pamper') return;
+  const C = {
+    plas:       {bg:'rgba(255,230,80,.97)',  kleur:'#2a2420', tekst:'Plas! Ontwijk de straal: tik 6 keer op het scherm binnen 5 seconden.', doel:6,  tijd:5, soort:'tik'},
+    talkpoeder: {bg:'rgba(255,255,255,.97)', kleur:'#2a2420', tekst:'Talkpoeder! Veeg het scherm schoon voordat de tijd op is.', doel:30, tijd:6, soort:'veeg'},
+    beweeg:     {bg:'rgba(179,38,46,.96)',   kleur:'#fff',    tekst:'De baby trapt weg! Tik 4 keer op de baby die wegspringt.', doel:4,  tijd:6, soort:'baby'}
+  }[e];
+  if (!C) return;
+  ontwijkBezig = true;
+  const el = $('ontwijk'), doel = $('o-doel'), info = $('o-info');
+  let hits = 0, down = false, klaar = false, timers = [];
+  el.style.background = C.bg; el.style.color = C.kleur; el.style.display = 'flex';
+  $('o-tekst').textContent = C.tekst;
+  const toon = () => {
+    info.textContent = C.soort === 'veeg' ? Math.round(Math.min(hits / C.doel, 1) * 100) + '%' : hits + ' / ' + C.doel;
+    if (C.soort === 'veeg') el.style.background = `rgba(255,255,255,${1 - Math.min(hits / C.doel, 1) * 0.92})`;
+  };
+  toon();
+  const klaarMet = ok => {
+    if (klaar) return; klaar = true;
+    timers.forEach(t => clearInterval(t));
+    el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointerleave = null;
+    doel.onclick = null; doel.style.display = 'none';
+    el.style.display = 'none';
+    ontwijkBezig = false;
+    if (ok){ $('pnote').textContent = 'Goed gedaan, ontweken!'; }
+    else {
+      $('pnote').textContent = 'Te laat! 5 seconden straf.';
+      send({t:'pamper-straf', secs: 5}, 'kelly');
+    }
+  };
+  if (C.soort === 'tik'){
+    el.onpointerdown = () => { hits++; toon(); if (hits >= C.doel) klaarMet(true); };
+  }
+  if (C.soort === 'veeg'){
+    el.onpointerdown = () => { down = true; };
+    el.onpointerup = el.onpointerleave = () => { down = false; };
+    el.onpointermove = () => { if (down){ hits++; toon(); if (hits >= C.doel) klaarMet(true); } };
+  }
+  if (C.soort === 'baby'){
+    doel.style.display = 'block';
+    const beweeg = () => {
+      doel.style.left = (15 + Math.random() * 70) + '%';
+      doel.style.top = (20 + Math.random() * 60) + '%';
+    };
+    beweeg();
+    timers.push(setInterval(beweeg, 700));
+    doel.onclick = () => { hits++; toon(); beweeg(); if (hits >= C.doel) klaarMet(true); };
+  }
+  timers.push(setTimeout(() => klaarMet(hits >= C.doel), C.tijd * 1000));
 }
 
 /* ===== 5. Lied ===== */
