@@ -43,6 +43,13 @@
   #o-doel{display:none;position:absolute;width:120px;height:120px;border-radius:50%;font-size:56px;padding:0;transform:translate(-50%,-50%)}
   #p-speelveld{position:relative;height:190px;margin:10px 0;border-radius:14px;background:#fbf6ec;border:1px dashed var(--line)}
   #p-knop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:12px 14px;max-width:90%;transition:left .25s, top .25s}
+  #baby{transform-box:fill-box;transform-origin:center}
+  #baby.wiebel{animation:wiebel .25s ease-in-out infinite}
+  #baby.blij{animation:blij .6s ease 3}
+  @keyframes wiebel{0%,100%{transform:translateX(-4px) rotate(-1.5deg)}50%{transform:translateX(4px) rotate(1.5deg)}}
+  @keyframes blij{0%,100%{transform:scale(1)}50%{transform:scale(1.1) translateY(-6px)}}
+  #vuil,#schoon,#doekje,#tapeL,#tapeR{transition:transform .35s ease}
+  #p-scene text{user-select:none}
 </style>
 </head>
 <body>
@@ -108,13 +115,35 @@
 <!-- 4. Pamper-paniek -->
 <div class="view" id="v-pamper">
   <h1>4. Pamper-paniek</h1>
-  <p class="muted">Verschoon de baby voordat de tijd om is. Hoe verder je komt, hoe ongeduldiger de baby.</p>
+  <p class="muted">Verschoon de baby voordat de tijd om is. Sleep, veeg en plak zelf.</p>
   <div class="big" id="rest">60s</div>
   <div class="card center">
-    <div style="font-size:56px">👶</div>
     <div id="p-stap" style="font-size:19px;font-weight:700;margin:6px 0"></div>
     <div class="muted" id="p-level"></div>
-    <div id="p-speelveld"><button class="gold" id="p-knop" onclick="pamperStap()"></button></div>
+    <svg id="p-scene" viewBox="0 0 320 240" style="width:100%;max-width:440px;display:block;margin:8px auto;touch-action:none;user-select:none;background:#fbf6ec;border-radius:14px;border:1px dashed var(--line)">
+      <rect x="8" y="196" width="304" height="40" rx="10" fill="#d9c7a7"/>
+      <g id="bak">
+        <rect x="252" y="146" width="52" height="46" rx="6" fill="#7a8a99"/>
+        <rect x="246" y="140" width="64" height="8" rx="3" fill="#5f6b76"/>
+        <text x="278" y="176" font-size="20" text-anchor="middle">🗑</text>
+      </g>
+      <g id="baby">
+        <ellipse cx="130" cy="150" rx="92" ry="34" fill="#ffd9b8"/>
+        <circle cx="48" cy="140" r="30" fill="#ffd9b8"/>
+        <circle cx="38" cy="134" r="3" fill="#333"/>
+        <circle cx="60" cy="134" r="3" fill="#333"/>
+        <path d="M36 150 q9 6 18 0" stroke="#c0603a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="28" cy="146" r="5" fill="#ffb3b3" opacity=".7"/>
+        <circle cx="212" cy="166" r="9" fill="#ffd9b8"/>
+        <circle cx="200" cy="172" r="8" fill="#ffd9b8"/>
+      </g>
+      <g id="vlekken"></g>
+      <path id="vuil" d="M92 150 Q140 118 188 150 L184 182 Q140 198 96 182 Z" fill="#9a7b4f" stroke="#6b5232" stroke-width="2" style="cursor:grab"/>
+      <path id="schoon" d="M202 95 Q250 63 298 95 L294 127 Q250 143 206 127 Z" fill="#7fb3e6" stroke="#4d86c4" stroke-width="2" style="display:none;cursor:grab"/>
+      <circle id="doekje" cx="282" cy="84" r="20" fill="#ffffff" stroke="#bbbbbb" stroke-width="2" style="display:none;cursor:grab"/>
+      <rect id="tapeL" x="70" y="124" width="36" height="14" rx="4" fill="#e63946" style="display:none;cursor:pointer"/>
+      <rect id="tapeR" x="190" y="124" width="36" height="14" rx="4" fill="#e63946" style="display:none;cursor:pointer"/>
+    </svg>
   </div>
   <p class="center muted" id="pnote"></p>
 </div>
@@ -651,50 +680,157 @@ function stuurFoto(type, label){
 }
 
 /* ===== 4. Pamper-paniek ===== */
-let pLevel = 1, pStap = 0, pStapTotaal = 3, pWiebel = null;
-const STAPPEN = ['Haal de vuile luier eraf', 'Veeg het billetje schoon', 'Schuif de nieuwe luier eronder', 'Plak de tapes vast'];
+let pLevel = 1, pStage = 'eraf', pVegen = 0, pTapes = 0, pDrag = null, pWiebel = null;
+const VEGEN = 16;
+const CENTER = {vuil:{x:140,y:166}, schoon:{x:250,y:111}, doekje:{x:282,y:84}};
+const pos = {vuil:{x:0,y:0}, schoon:{x:0,y:0}, doekje:{x:0,y:0}};
+const STAGE_VOOR = {vuil:'eraf', doekje:'vegen', schoon:'schoon'};
 function renderPamper(){
   $('rest').textContent = rest > 0 ? rest + 's' : 'Tijd op!';
-  $('p-knop').disabled = rest <= 0;
+  $('p-scene').style.opacity = rest <= 0 ? '0.5' : '1';
+}
+function svgPunt(e){
+  const svg = $('p-scene');
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function zetPos(el, x, y, animeer){
+  el.style.transition = animeer ? 'transform .35s ease' : 'none';
+  el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+}
+function afstand(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+function middelpunt(key){ return {x: CENTER[key].x + pos[key].x, y: CENTER[key].y + pos[key].y}; }
+function pamperToonStage(){
+  const t = {
+    eraf: 'Sleep de vuile luier naar de prullenbak 🗑',
+    vegen: 'Veeg het billetje schoon: ' + pVegen + ' / ' + VEGEN,
+    schoon: 'Sleep de schone luier onder de baby',
+    tapes: 'Plak beide tapes vast: tik erop (' + pTapes + ' / 2)',
+    klaar: 'Luier klaar!'
+  }[pStage];
+  $('p-stap').textContent = t;
 }
 function pamperNieuweLuier(){
-  pStap = 0;
-  pStapTotaal = Math.min(3 + (pLevel - 1), 6);
-  $('p-level').textContent = 'Luier ' + pLevel + ' · ' + pStapTotaal + ' stappen';
-  pamperToonStap();
-}
-function pamperToonStap(){
-  const tekst = STAPPEN[pStap % STAPPEN.length];
-  const knop = $('p-knop');
-  $('p-stap').textContent = 'Stap ' + (pStap + 1) + ' van ' + pStapTotaal + ': ' + tekst;
-  knop.textContent = tekst;
   clearInterval(pWiebel); pWiebel = null;
-  knop.style.left = '50%'; knop.style.top = '50%';
-  // vanaf level 2 wiebelt de baby bij het plakken: de knop springt van plek
-  if (tekst.startsWith('Plak') && pLevel >= 2){
+  $('baby').classList.remove('wiebel', 'blij');
+  $('vuil').style.display = ''; pos.vuil = {x:0,y:0}; zetPos($('vuil'), 0, 0, false);
+  $('schoon').style.display = 'none'; pos.schoon = {x:0,y:0}; zetPos($('schoon'), 0, 0, false);
+  $('doekje').style.display = 'none'; pos.doekje = {x:0,y:0}; zetPos($('doekje'), 0, 0, false);
+  $('tapeL').style.display = 'none'; $('tapeR').style.display = 'none';
+  $('vlekken').innerHTML = '';
+  pStage = 'eraf'; pVegen = 0; pTapes = 0;
+  $('p-level').textContent = 'Luier ' + pLevel + (pLevel >= 2 ? ' · de baby wiebelt bij het plakken!' : ' · rustige baby');
+  pamperToonStage();
+}
+function sleepbaar(key){
+  const el = $(key);
+  el.onpointerdown = e => {
+    if (pDrag || pStage !== STAGE_VOOR[key]) return;
+    el.setPointerCapture(e.pointerId);
+    const p = svgPunt(e);
+    pDrag = {key, dx: p.x - pos[key].x, dy: p.y - pos[key].y};
+    el.style.transition = 'none';
+  };
+  el.onpointermove = e => {
+    if (!pDrag || pDrag.key !== key) return;
+    const p = svgPunt(e);
+    pos[key] = {x: p.x - pDrag.dx, y: p.y - pDrag.dy};
+    zetPos(el, pos[key].x, pos[key].y, false);
+    if (key === 'doekje') wrijf(p);
+  };
+  const loslaten = () => {
+    if (!pDrag || pDrag.key !== key) return;
+    pDrag = null;
+    laat(key);
+  };
+  el.onpointerup = loslaten;
+  el.onpointercancel = loslaten;
+}
+function laat(key){
+  if (key === 'vuil'){
+    if (afstand(middelpunt('vuil'), {x:275, y:170}) < 55){
+      $('vuil').style.display = 'none';
+      pStage = 'vegen';
+      pos.doekje = {x:0,y:0}; zetPos($('doekje'), 0, 0, false); $('doekje').style.display = '';
+      pamperToonStage();
+    } else {
+      pos.vuil = {x:0,y:0}; zetPos($('vuil'), 0, 0, true);
+    }
+    return;
+  }
+  if (key === 'schoon'){
+    if (afstand(middelpunt('schoon'), CENTER.vuil) < 60){
+      pos.schoon = {x: CENTER.vuil.x - CENTER.schoon.x, y: CENTER.vuil.y - CENTER.schoon.y};
+      zetPos($('schoon'), pos.schoon.x, pos.schoon.y, true);
+      pStage = 'tapes'; pTapes = 0;
+      setTimeout(() => { toonTapes(); pamperToonStage(); }, 350);
+    } else {
+      pos.schoon = {x:0,y:0}; zetPos($('schoon'), 0, 0, true);
+    }
+  }
+}
+function wrijf(p){
+  if (pStage !== 'vegen' || afstand(p, CENTER.vuil) > 75) return;
+  pVegen++;
+  const v = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  v.setAttribute('cx', p.x + (Math.random() * 10 - 5));
+  v.setAttribute('cy', p.y + (Math.random() * 10 - 5));
+  v.setAttribute('r', 5); v.setAttribute('fill', '#8a6a3f'); v.setAttribute('opacity', '.55');
+  $('vlekken').appendChild(v);
+  if (pVegen >= VEGEN){
+    pStage = 'schoon';
+    pos.doekje = {x:0,y:0}; zetPos($('doekje'), 0, 0, false); $('doekje').style.display = 'none';
+    $('vlekken').innerHTML = '';
+    pos.schoon = {x:0,y:0}; zetPos($('schoon'), 0, 0, false); $('schoon').style.display = '';
+  }
+  pamperToonStage();
+}
+function toonTapes(){
+  ['tapeL','tapeR'].forEach(id => {
+    const t = $(id);
+    t.style.display = ''; t.dataset.klaar = ''; t.setAttribute('fill', '#e63946'); t.style.transform = '';
+  });
+  if (pLevel >= 2){
+    $('baby').classList.add('wiebel');
+    clearInterval(pWiebel);
     pWiebel = setInterval(() => {
-      knop.style.left = (15 + Math.random() * 70) + '%';
-      knop.style.top = (20 + Math.random() * 60) + '%';
+      ['tapeL','tapeR'].forEach(id => {
+        const t = $(id);
+        if (t.dataset.klaar) return;
+        t.style.transform = 'translate(' + (Math.random() * 120 - 60) + 'px,' + (Math.random() * 60 - 30) + 'px)';
+      });
     }, 900);
   }
 }
-function pamperStap(){
-  if (rest <= 0 || ontwijkBezig) return;
-  pStap++;
-  if (pStap >= pStapTotaal){
-    if (!pamperDone){
-      pamperDone = true;
-      send({t:'pamper-klaar', rest});
-      $('pnote').textContent = 'Luier klaar binnen de tijd! Kevin telt het.';
-    } else {
-      $('pnote').textContent = 'Luier ' + pLevel + ' klaar! De baby wordt ongeduldiger…';
-    }
-    pLevel++;
-    pamperNieuweLuier();
-    return;
+function luierKlaar(){
+  pStage = 'klaar';
+  clearInterval(pWiebel); pWiebel = null;
+  const b = $('baby'); b.classList.remove('wiebel'); b.classList.add('blij');
+  ['tapeL','tapeR'].forEach(id => $(id).style.display = 'none');
+  if (!pamperDone){
+    pamperDone = true;
+    send({t:'pamper-klaar', rest});
+    $('pnote').textContent = 'Luier klaar binnen de tijd! Kevin telt het.';
+  } else {
+    $('pnote').textContent = 'Luier ' + pLevel + ' klaar! De baby wordt ongeduldiger…';
   }
-  pamperToonStap();
+  pamperToonStage();
+  pLevel++;
+  setTimeout(() => { b.classList.remove('blij'); pamperNieuweLuier(); }, 1800);
 }
+['tapeL','tapeR'].forEach(id => {
+  $(id).onpointerdown = e => {
+    e.stopPropagation();
+    const t = $(id);
+    if (pStage !== 'tapes' || t.dataset.klaar) return;
+    t.dataset.klaar = '1'; t.setAttribute('fill', '#2a9d5c');
+    pTapes++;
+    pamperToonStage();
+    if (pTapes >= 2) luierKlaar();
+  };
+});
+sleepbaar('vuil'); sleepbaar('schoon'); sleepbaar('doekje');
 
 /* ===== Chaos-momenten: kelly moet ze zelf oplossen ===== */
 let ontwijkBezig = false;
