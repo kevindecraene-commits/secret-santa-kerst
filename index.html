@@ -53,6 +53,7 @@
   <div class="card">
     <div class="muted">Bestelling:</div>
     <div id="bestelling" style="font-size:20px;font-weight:700;margin-top:4px"></div>
+    <div class="muted" id="teller" style="margin-top:8px"></div>
   </div>
   <div class="card center">
     <div id="broodje-svg" style="max-width:300px;margin:0 auto"></div>
@@ -174,6 +175,8 @@ function send(o){
 }
 
 let huidigScherm = 'wacht';
+const MIN_BROODJES = 5;
+let broodjesKlaar = 0;
 function show(id){
   huidigScherm = id;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
@@ -209,7 +212,7 @@ function onRegie(m){
 
 function start(m){
   switch (m.o){
-    case 'broodje': newOrder(); show('broodje'); break;
+    case 'broodje': broodjesKlaar = 0; newOrder(); show('broodje'); break;
     case 'zoek':
       zoekItems = m.items || []; zoekStatus = {};
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
@@ -345,11 +348,17 @@ function renderBroodje(){
   $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" onclick="pick('${i}')"><svg viewBox="36 -3 228 30" width="56" height="15" style="vertical-align:middle">${laagSVG(i,0)}</svg> ${esc(i)}</button>`).join('');
   $('broodje-svg').innerHTML = broodjeSVG(sel);
   $('gekozen').textContent = sel.length ? 'Op het broodje (van onder naar boven): ' + sel.join(', ') : 'Nog niets op het broodje';
+  $('teller').textContent = 'Broodjes klaar: ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES;
 }
 function klaarBroodje(){
   const ok = sel.length === order.length && sel.every((x, i) => x === order[i]);
   send({t:'broodje', ok, bestelling: order.join(', '), gekozen: sel.join(', ') || 'niets'});
-  $('res').textContent = ok ? 'Goed gedaan! Wacht op de volgende opdracht.' : 'Net niet helemaal goed. Wacht op de volgende opdracht.';
+  broodjesKlaar++;
+  newOrder();
+  const stand = broodjesKlaar < MIN_BROODJES
+    ? 'Broodje ' + broodjesKlaar + ' van minimaal ' + MIN_BROODJES + ' klaar. Hier is je volgende bestelling!'
+    : 'Je hebt de minimum van ' + MIN_BROODJES + ' broodjes gehaald (' + broodjesKlaar + '). Je mag doorgaan tot Kevin stopt.';
+  $('res').textContent = (ok ? 'Goed gedaan! ' : 'Net niet helemaal goed. ') + stand;
 }
 
 /* ===== 2. Zoektocht ===== */

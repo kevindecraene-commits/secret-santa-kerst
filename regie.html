@@ -68,6 +68,7 @@
     <button class="ok" data-act="start-broodje">Start broodjesrush</button>
     <div class="row"><span class="name">Goed</span><span id="bro-goed">0</span></div>
     <div class="row"><span class="name">Fout</span><span id="bro-fout">0</span></div>
+    <div class="row"><span class="name">Gemaakt (minimaal 5)</span><span id="bro-min">0</span></div>
     <p class="hint" style="margin-top:10px">Voorstellen van gasten voor de zoektocht (verschijnen zolang Kelly de broodjes maakt):</p>
     <div id="bro-live" style="margin-top:8px"></div>
     <div id="voorstellen"></div>
@@ -270,6 +271,7 @@ function handleKelly(m){
       S.bro.live = m.lijst || [];
       return commit('Kelly ' + (m.actie === '+' ? 'legt ' : 'haalt ') + m.ingredient + (m.actie === '+' ? ' op' : ' weg van') + ' het broodje');
     case 'broodje':
+      S.bro.klaar = (S.bro.klaar || 0) + 1;
       if (m.ok) S.bro.goed++; else S.bro.fout++;
       return commit('Broodje ' + (m.ok ? 'goed' : 'fout') + ': ' + m.gekozen + ' (bestelling: ' + m.bestelling + ')');
     case 'zoek-toon': {
@@ -553,6 +555,8 @@ function render(){
   $('bek-teller').textContent = S.bekkenTeller || 0;
   $('bro-goed').textContent = S.bro.goed;
   $('bro-fout').textContent = S.bro.fout;
+  const k = S.bro.klaar || 0;
+  $('bro-min').textContent = k + (k >= 5 ? ' ✓ minimum bereikt' : ' · nog ' + (5 - k) + ' te gaan');
   const b = S.bro || {}, vol = b.volgorde || [], live = b.live || [];
   const rijen = vol.map((ing, n) => {
     const klaar = live[n] === ing, volgende = !klaar && n === live.length;
@@ -561,6 +565,7 @@ function render(){
   }).join('');
   $('bro-live').innerHTML = `<div class="lab">Bestelling in vaste volgorde (onder naar boven):</div>${rijen || '<div class="lab">nog geen bestelling</div>'}
     <div class="lab">Fouten bij deze bestelling: ${b.fouten || 0}</div>
+    <div class="lab">Broodjes klaar: ${b.klaar || 0} van minimaal 5</div>
     <div style="max-width:180px">${broodjeSVG(live)}</div>`;
   renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderAntwoorden(); renderLog();
 }
@@ -659,6 +664,7 @@ document.addEventListener('click', e => {
 
   switch (a) {
     case 'start-broodje':
+      S.bro.klaar = 0;
       send({t:'start', o:'broodje'}, 'kelly'); startSpel('broodje');
       send({t:'fase', fase:'broodje'}, 'gast');
       return commit('Broodjesrush gestart bij Kelly (gasten kunnen voorstellen doen)');
