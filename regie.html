@@ -40,6 +40,12 @@
   .fotos img{width:100%;border-radius:10px;display:block}
   .chip{display:inline-block;background:var(--cream);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px;font-size:13px}
   #qr{margin:6px 0}
+  .spel-rij{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;border:1px solid var(--line);margin-bottom:6px;background:#fff}
+  .spel-rij.actief{border-color:var(--green);background:#eef7f0}
+  .spel-rij .naam{flex:1;min-width:120px;font-weight:700}
+  .spel-rij .klok{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;min-width:76px;text-align:right}
+  .spel-rij .staat{font-size:13px;min-width:110px}
+  .spel-rij input{width:70px}
   footer{text-align:center;padding:16px;color:var(--muted);font-size:13px}
 </style>
 </head>
@@ -51,6 +57,11 @@
 </header>
 
 <main>
+  <section style="grid-column:1/-1">
+    <h2>Speltimers <span id="spel-kop"></span></h2>
+    <p class="hint">Start een spel met de knop in de sectie eronder. Hier zie je of het actief is en hoeveel tijd er nog is. Je kunt de tijd per spel aanpassen (in minuten).</p>
+    <div id="spel-timers"></div>
+  </section>
   <section>
     <h2>1. Broodjesrush <span id="pts-b"></span></h2>
     <p class="hint">Telt automatisch mee als Kelly klaar is.</p>
@@ -185,6 +196,7 @@ const uid = () => Date.now() + '' + Math.floor(Math.random()*1000);
 
 function fresh(){
   return {
+    spelen: {broodje:{min:2, eind:0}, zoek:{min:3, eind:0}, bekken:{min:3, eind:0}, lied:{min:5, eind:0}},
     bro: {goed: 0, fout: 0, order: '', live: []},
     zoek: [{naam:'kerstbal', ok:null, getoond:false}, {naam:'rode sok', ok:null, getoond:false}, {naam:'iets dat glinstert', ok:null, getoond:false}],
     bekken: [],
@@ -542,6 +554,46 @@ function render(){
     <div class="lab">Op het broodje: ${esc(((S.bro || {}).live || []).join(', ') || 'niets')}</div>`;
   renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderAntwoorden(); renderLog();
 }
+const SPEL_NAAM = {broodje:'1. Broodjesrush', zoek:'2. Zoektocht', bekken:'3. Gekke bekken', lied:'5. Liedje'};
+function startSpel(g){
+  if (!S.spelen) S.spelen = {};
+  const min = Number((S.spelen[g] || {}).min) || 3;
+  S.spelen[g] = {min, eind: Date.now() + min*60000};
+}
+function stopSpel(g){ if (S.spelen && S.spelen[g]) S.spelen[g].eind = 0; }
+function stopAlleSpelen(){ Object.keys(S.spelen || {}).forEach(stopSpel); }
+function renderSpelTimers(){
+  const box = $('spel-timers'); if (!box) return;
+  if (!S.spelen) S.spelen = fresh().spelen;
+  const nu = Date.now(); let actief = 0;
+  box.innerHTML = Object.keys(SPEL_NAAM).map(g => {
+    const sp = S.spelen[g] || {min:3, eind:0};
+    const rest = sp.eind ? Math.ceil((sp.eind - nu)/1000) : 0;
+    const loopt = rest > 0;
+    if (loopt) actief++;
+    const klok = loopt ? fmt(rest) : (sp.eind ? '00:00' : '--:--');
+    const staat = loopt ? '<span style="color:#1f6b3a;font-weight:700">● actief</span>'
+      : (sp.eind ? '<span style="color:#c9962b;font-weight:700">● tijd om!</span>' : '<span class="lab">niet actief</span>');
+    return `<div class="spel-rij ${loopt?'actief':''}">
+      <span class="naam">${SPEL_NAAM[g]}</span>
+      <span class="staat">${staat}</span>
+      <span class="klok">${klok}</span>
+      <label class="lab">min <input type="number" min="1" max="30" value="${sp.min}" data-spelmin="${g}"></label>
+      <button data-act="spel-stop" data-g="${g}">stop</button>
+    </div>`;
+  }).join('');
+  $('spel-kop').textContent = actief ? actief + ' actief' : 'niets actief';
+}
+function fmt(sec){ const m = Math.floor(sec/60), r = sec%60; return String(m).padStart(2,'0') + ':' + String(r).padStart(2,'0'); }
+document.addEventListener('change', e => {
+  const i = e.target.dataset && e.target.dataset.spelmin;
+  if (!i) return;
+  if (!S.spelen) S.spelen = fresh().spelen;
+  S.spelen[i] = Object.assign({}, S.spelen[i], {min: Math.max(1, Math.min(30, Number(e.target.value) || 3))});
+  commit();
+});
+setInterval(renderSpelTimers, 1000);
+
 function commit(msg){
   if (msg) log(msg);
   save();
@@ -597,7 +649,7 @@ document.addEventListener('click', e => {
 
   switch (a) {
     case 'start-broodje':
-      send({t:'start', o:'broodje'}, 'kelly');
+      send({t:'start', o:'broodje'}, 'kelly'); startSpel('broodje');
       send({t:'fase', fase:'broodje'}, 'gast');
       return commit('Broodjesrush gestart bij Kelly (gasten kunnen voorstellen doen)');
     case 'voorstel-ok': {
@@ -612,12 +664,12 @@ document.addEventListener('click', e => {
       S.voorstellen = S.voorstellen.filter(x => String(x.id) !== t.dataset.id);
       return commit('Voorstel genegeerd' + (v ? ': ' + v.tekst : ''));
     }
-    case 'start-zoek': send({t:'start', o:'zoek', items: S.zoek.map(z => z.naam)}, 'kelly'); return commit('Zoektocht gestart bij Kelly');
+    case 'start-zoek': send({t:'start', o:'zoek', items: S.zoek.map(z => z.naam)}, 'kelly'); startSpel('zoek'); return commit('Zoektocht gestart bij Kelly');
     case 'start-bekken':
       S.bekkenTeller = 0;
-      send({t:'start', o:'bekken'}, 'kelly');
+      send({t:'start', o:'bekken'}, 'kelly'); startSpel('bekken');
       return commit('Gekke bekken gestart bij Kelly (minimaal 10 foto\'s)');
-    case 'start-lied': send({t:'start', o:'lied'}, 'kelly'); return commit('Lied-opdracht gestart bij Kelly');
+    case 'start-lied': send({t:'start', o:'lied'}, 'kelly'); startSpel('lied'); return commit('Lied-opdracht gestart bij Kelly');
     case 'start-pamper': return startTimer();
 
     case 'zoek-add': {
@@ -684,7 +736,9 @@ document.addEventListener('click', e => {
       return commit('Punten ' + (a2 ? a2.naam : '') + ': ' + t.dataset.v);
     }
 
+    case 'spel-stop': stopSpel(t.dataset.g); return commit('Timer gestopt: ' + SPEL_NAAM[t.dataset.g]);
     case 'stop-kelly':
+      stopAlleSpelen();
       send({t:'stop'}, 'kelly');
       send({t:'fase', fase:'uit'}, 'gast');
       return commit('Kelly terug naar wachtscherm');
