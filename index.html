@@ -59,7 +59,7 @@
     <div class="muted" id="gekozen">Nog niets op het broodje</div>
   </div>
   <div class="card">
-    <div class="muted">Tik om een ingrediënt op of af te halen:</div>
+    <div class="muted">Tik een ingrediënt aan om het op het broodje te leggen. Tik nog eens om het weg te halen:</div>
     <div id="ingr"></div>
   </div>
   <button class="gold" onclick="klaarBroodje()">Broodje klaar</button>
@@ -233,18 +233,25 @@ const DECOR = {
   'tonijnsalade':'#A8968A','filet americain':'#8E3A2A','rundvleessalade':'#7A3328','achterham':'#C97A78',
   'kipfilet':'#C69553','roombrie':'#E8D7A8'
 };
+function laagSVG(ing, y){
+  const x = 38, w = 224, h = 24, mx = x + w/2, cy = y + h/2;
+  switch(ing){
+    case 'achterham': return `<path d="M${x} ${y+4} Q${x+28} ${y-1} ${x+56} ${y+4} T${x+112} ${y+4} T${x+168} ${y+4} T${x+w} ${y+4} L${x+w} ${y+20} Q${x+196} ${y+25} ${x+168} ${y+20} T${x+112} ${y+20} T${x+56} ${y+20} T${x} ${y+20} Z" fill="#E9A3A0" stroke="#C97A78" stroke-width="1.5"/><path d="M${x+20} ${cy} h40 M${x+120} ${cy+3} h50" stroke="#F7C8C4" stroke-width="3" stroke-linecap="round"/>`;
+    case 'jong belegen kaas': return `<rect x="${x}" y="${y+3}" width="${w}" height="${h-6}" rx="4" fill="#F5C542" stroke="#D9A020" stroke-width="1.5"/>` + [40,100,160,210].map(c => `<circle cx="${x+c}" cy="${cy}" r="3.5" fill="#E0A820"/>`).join('');
+    case 'roombrie': return `<path d="M${x} ${y+h} Q${x} ${y+2} ${mx} ${y+1} Q${x+w} ${y+2} ${x+w} ${y+h} Z" fill="#FFF6DD" stroke="#D8BE7E" stroke-width="2"/><path d="M${x+10} ${y+h-4} Q${mx} ${y+h-10} ${x+w-10} ${y+h-4}" fill="none" stroke="#E6D2A0" stroke-width="1.5"/>`;
+    case 'kipfilet': return `<rect x="${x}" y="${y+3}" width="${w}" height="${h-6}" rx="9" fill="#E3B778" stroke="#B8854A" stroke-width="1.5"/>` + [0,1,2,3,4,5].map(i => `<path d="M${x+30+i*34} ${y+6} l10 12" stroke="#A86F36" stroke-width="2"/>`).join('');
+    case 'eiersalade': return `<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="11" fill="#FFF8DC" stroke="#E8D9A0"/>` + [[50,12],[90,8],[130,16],[170,10],[205,14]].map(([a,b]) => `<circle cx="${x+a}" cy="${y+b}" r="3.5" fill="#F2C94C"/>`).join('') + [[70,17],[150,7],[190,18]].map(([a,b]) => `<circle cx="${x+a}" cy="${y+b}" r="1.5" fill="#7DB35A"/>`).join('');
+    case 'tonijnsalade': return `<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="10" fill="#D9CBB8" stroke="#B5A48F"/>` + [[45,9],[80,16],[115,8],[150,15],[185,10],[215,16]].map(([a,b]) => `<circle cx="${x+a}" cy="${y+b}" r="2" fill="#A8968A"/>`).join('');
+    case 'komkommer': return [0,1,2,3,4,5].map(i => { const c = x+18+i*38; return `<circle cx="${c}" cy="${cy}" r="11" fill="#5E9E3F" stroke="#E4F3D0" stroke-width="2"/><circle cx="${c}" cy="${cy}" r="7" fill="#D8EDB8"/><circle cx="${c}" cy="${cy}" r="2.5" fill="#B9DC8E"/>`; }).join('');
+    case 'tomaat': return [0,1,2,3].map(i => { const c = x+28+i*56; return `<ellipse cx="${c}" cy="${cy}" rx="22" ry="11" fill="#E0503A" stroke="#F7B3A6" stroke-width="2"/><circle cx="${c-6}" cy="${cy-2}" r="2" fill="#F6DFA0"/><circle cx="${c+6}" cy="${cy+3}" r="2" fill="#F6DFA0"/>`; }).join('');
+    case 'filet americain': return `<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="11" fill="#B5533C" stroke="#8E3A2A"/>` + [[40,8],[75,16],[110,9],[145,17],[180,8],[210,15]].map(([a,b]) => `<circle cx="${x+a}" cy="${y+b}" r="1.8" fill="#6E2A1E"/>`).join('');
+    case 'rundvleessalade': return `<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="8" fill="#9E4A3B"/>` + [0,1,2,3,4,5,6,7,8,9,10].map(i => `<path d="M${x+12+i*19} ${y+4} l8 16" stroke="#E8A07A" stroke-width="1.5"/>`).join('');
+    default: return `<rect x="${x}" y="${y+2}" width="${w}" height="${h-4}" rx="6" fill="#ccc"/>`;
+  }
+}
 function broodjeSVG(list){
   let y = 288, lagen = '';
-  list.forEach((ing, n) => {
-    y -= 24;
-    const c = KLEUR[ing] || '#ccc', d = DECOR[ing] || '#999';
-    let dots = '';
-    for (let k = 0; k < 7; k++){
-      const x = 58 + k * 28 + (n % 2) * 8;
-      dots += `<circle cx="${x}" cy="${y + 11}" r="3" fill="${d}"/>`;
-    }
-    lagen += `<g class="laag"><rect x="38" y="${y}" width="224" height="24" rx="8" fill="${c}"/>${dots}</g>`;
-  });
+  list.forEach(ing => { y -= 24; lagen += `<g class="laag">${laagSVG(ing, y)}</g>`; });
   const top = y - 44;
   return `<svg viewBox="0 0 300 340" width="100%" role="img"><title>Broodje</title>${lagen}`
     + `<path d="M36 ${top + 44} Q36 ${top} 150 ${top} Q264 ${top} 264 ${top + 44} Z" fill="#E8B56B"/>`
@@ -267,7 +274,7 @@ function pick(i){
 }
 function renderBroodje(){
   $('bestelling').textContent = order.join(' + ');
-  $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" style="border-left:8px solid ${KLEUR[i]}" onclick="pick('${i}')">${esc(i)}</button>`).join('');
+  $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" onclick="pick('${i}')"><svg viewBox="36 -3 228 30" width="56" height="15" style="vertical-align:middle">${laagSVG(i,0)}</svg> ${esc(i)}</button>`).join('');
   $('broodje-svg').innerHTML = broodjeSVG(sel);
   $('gekozen').textContent = sel.length ? sel.join(', ') : 'Nog niets op het broodje';
 }
