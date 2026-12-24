@@ -210,6 +210,7 @@ function helperFoto(taak, i){
 }
 function onRegie(m){
   if (m.t === 'raak'){ if ($('h-raak')) $('h-raak').textContent = m.n + ' / 5'; return; }
+  if (m.t === 'loting' || m.t === 'taak' || m.t === 'zoek-ideeen'){ stopTimer(); laatZien('wacht'); }   // oude invulkaart sluiten
   if (m.t === 'zoek-ideeen') return ideeenStart(m.sec);
   if (m.t === 'zoek-ideeen-klaar' || m.t === 'stop' || m.t === 'loting') ideeenStop();
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }

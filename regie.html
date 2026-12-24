@@ -161,7 +161,7 @@
     <div id="gasten"></div>
     <div style="margin-top:8px">
       <select id="op-aan"></select>
-      <input id="op-tekst" placeholder="mini-opdracht" style="width:60%">
+      <input id="mini-tekst" placeholder="mini-opdracht" style="width:60%">
       <input id="op-secs" type="number" min="10" max="300" value="60" style="width:70px"> s
       <button class="ok" data-act="op-stuur">Stuur</button>
     </div>
@@ -938,13 +938,13 @@ document.addEventListener('click', e => {
     case 'lied-set': S.lied[t.dataset.k] = Number(t.dataset.v); return commit('Lied ' + t.dataset.k + ': ' + t.dataset.v);
 
     case 'op-stuur': {
-      const aan = $('op-aan').value, tekst = $('op-tekst').value.trim();
+      const aan = $('op-aan').value, tekst = $('mini-tekst').value.trim();
       const secs = Math.max(10, Math.min(300, Number($('op-secs').value) || 60));
       if (!aan || !tekst) return;
       const op = {id: uid(), aan, tekst, secs, status: 'open'};
       S.opdrachten.push(op);
       send({t:'opdracht', id: op.id, aan, tekst, secs}, 'gast');
-      $('op-tekst').value = '';
+      $('mini-tekst').value = '';
       return commit('Opdracht naar ' + aan + ': ' + tekst);
     }
     case 'foto-ok':
