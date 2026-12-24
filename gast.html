@@ -23,6 +23,7 @@
   .done{font-weight:700;color:#1f6b3a}
   #lot{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(31,70,45,.97);color:#fff;font-size:22px}
   #lot .naam{font-size:52px;font-weight:800;margin:16px 0}
+  #v-gast > p.muted{color:#f3ead8}
 </style>
 </head>
 <body>
@@ -184,7 +185,7 @@ function toonTaak(m){
   const knop = (tekst, actie) => `<button class="gold" onclick="${actie}">${tekst}</button>`;
   const uitleg = t => `<p style="font-size:17px;font-weight:700">${t}</p>`;
   let h = '';
-  if (m.taak === 'broodje') h = uitleg('Alleen jij ziet de bestelling. Roep de lagen door, van boven naar beneden in deze lijst.') + '<div id="h-bestelling"></div>';
+  if (m.taak === 'broodje') h = uitleg('Alleen jij ziet de bestelling. Roep de lagen één voor één door naar Kelly, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
   if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span>${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</div>`).join('');
   if (m.taak === 'bekken') h = uitleg('Doe mee: trek zelf ook een gek bekje!') + knop('📷 Mijn gekke bek', "helperFoto('bekken')");
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
@@ -216,6 +217,7 @@ function helperFoto(taak, i){
   input.click();
 }
 function onRegie(m){
+  if (m.t === 'bekken-stem' && m.naam === naam) return;
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }
   if (m.t === 'help'){
     if (m.aan !== naam || !helperTaak) return;
