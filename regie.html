@@ -89,7 +89,9 @@
     <h2>2. Zoektocht (camera) <span id="pts-z"></span></h2>
     <div id="timer-zoek"></div>
     <p class="hint">Kelly stuurt een foto. Jij klikt OK of Niet ok. Goed = 5 pt.</p>
+    <p class="hint">Na de start mogen de gasten 30 seconden voorwerpen ingeven. Daarna krijgen Kelly en haar helper er elk 5.</p>
     <button class="ok" data-act="start-zoek">Start zoektocht</button>
+    <div id="zoek-fase" class="lab" style="font-weight:700;margin-top:6px"></div>
     <div id="zoek-foto" style="margin-top:6px"></div>
     <div id="zoek" style="margin-top:6px"></div>
     <div class="lab" style="margin-top:10px">Alle zoektocht-foto's:</div>
@@ -228,6 +230,7 @@ function fresh(){
     tekst: null,
     fotos: [],
     voorstellen: [],
+    ideeen: [], zoekTot: 0,
     gasten: [], beurten: {}, helper: '',
     opdrachten: [],
     antwoorden: [],
@@ -262,7 +265,7 @@ function send(o, kanaal){
   if (o.t === 'start' && kanaal === 'kelly') o.helper = S.helper || '';
   DB.ref(kanaal === 'gast' ? TOPIC_GAST : TOPIC_KELLY).push(o).catch(() => log('Verzenden mislukt'));
   if (o.t === 'start' && kanaal === 'kelly' && S.helper){
-    S.taak = {t:'taak', aan: S.helper, taak: o.o, items: o.items || [], tekst: o.tekst || ''};
+    S.taak = {t:'taak', aan: S.helper, taak: o.o, items: o.helperItems || o.items || [], tekst: o.tekst || ''};
     S.help = null;
     send(Object.assign({}, S.taak), 'gast');
   }
@@ -352,6 +355,7 @@ function handleGast(m){
       if (m.naam !== S.helper) return;
       send({t:'regels', regels: m.regels}, 'kelly'); return commit(m.naam + ' stuurde 3 liedregels naar Kelly');
     case 'join':
+      if (S.zoekTot) send({t:'zoek-ideeen', sec: Math.max(1, Math.ceil((S.zoekTot - Date.now()) / 1000))}, 'gast');
       if (S.taak && S.taak.aan === m.naam){   // helper herlaadde zijn pagina
         send(Object.assign({}, S.taak), 'gast');
         if (S.help) send(Object.assign({t:'help', aan: m.naam}, S.help, {soort:'bestelling'}), 'gast');
@@ -363,6 +367,11 @@ function handleGast(m){
       if (m.ref === 'lied'){ S.lied.stemmen[m.naam] = Number(m.v); return commit('Stem lied van ' + m.naam + ': ' + (m.v ? 'ja' : 'nee')); }
       return;
     case 'voorstel':
+      if (S.zoekTot){
+        const idee = String(m.tekst || '').trim();
+        if (idee) S.ideeen.push(idee);
+        return commit('Idee van ' + (m.naam || 'gast') + ': ' + idee);
+      }
       S.voorstellen.push({id: uid(), naam: m.naam || 'Gast', tekst: m.tekst || ''});
       return commit('Voorstel van ' + (m.naam || 'gast') + ': ' + m.tekst);
     case 'antwoord': {
@@ -431,6 +440,52 @@ function scale(max, current, attrs){
 }
 
 /* ===== Weergave ===== */
+/* ===== Zoektocht: 30 s ideeën, daarna 5 voor Kelly en 5 voor de helper ===== */
+const RESERVE = ['een lepel','een rode sok','een kerstbal','een pantoffel','een wc-rol','een afstandsbediening','iets dat glinstert','een kussen','een tandenborstel','een sleutel','een muts','een banaan','een kaars','een boek','een wasknijper','iets groens','een foto van de familie','een knuffel','een oplader','een garde'];
+const husselen = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+function zonderDubbels(lijst, al){
+  const gezien = new Set((al || []).map(x => x.toLowerCase()));
+  return lijst.filter(x => { const k = x.toLowerCase(); if (gezien.has(k)) return false; gezien.add(k); return true; });
+}
+function verdeelZoek(){
+  if (!S.zoekTot) return;
+  S.zoekTot = 0;
+  // eerst de ideeën van de gasten, dan je eigen lijstje, dan de reservelijst
+  const ideeen = husselen(zonderDubbels(S.ideeen));
+  const eigen = husselen(zonderDubbels(S.zoek.map(z => z.naam), ideeen));
+  const reserve = husselen(zonderDubbels(RESERVE, ideeen.concat(eigen)));
+  const pot = ideeen.concat(eigen, reserve);
+  const vanKelly = [], vanHelper = [];
+  pot.slice(0, S.helper ? 10 : 5).forEach((naam, n) => (S.helper && n % 2 ? vanHelper : vanKelly).push(naam));
+  S.zoek = vanKelly.map(naam => ({naam, wie: 'Kelly', ok: null, getoond: false}))
+    .concat(vanHelper.map(naam => ({naam, wie: S.helper, ok: null, getoond: false})));
+  send({t:'zoek-ideeen-klaar'}, 'gast');
+  send({t:'start', o:'zoek', items: vanKelly, helperItems: vanHelper}, 'kelly');
+  startSpel('zoek');
+  commit('Voorwerpen verdeeld: ' + vanKelly.length + ' voor Kelly' + (S.helper ? ', ' + vanHelper.length + ' voor ' + S.helper : ''));
+}
+function stopIdeeen(){
+  if (!S.zoekTot) return;
+  S.zoekTot = 0; send({t:'zoek-ideeen-klaar'}, 'gast');
+}
+function ruilZoek(n){
+  const oud = S.zoek[n];
+  const nieuw = husselen(zonderDubbels(RESERVE.concat(S.ideeen), S.zoek.map(z => z.naam)))[0];
+  if (!nieuw) return;
+  S.zoek[n] = {naam: nieuw, wie: oud.wie, ok: null, getoond: false};
+  send({t:'zoek-lijst', items: S.zoek.filter(z => z.wie === 'Kelly').map(z => z.naam)}, 'kelly');
+  if (S.taak && S.taak.taak === 'zoek'){
+    S.taak.items = S.zoek.filter(z => z.wie === S.taak.aan).map(z => z.naam);
+    send(Object.assign({}, S.taak), 'gast');
+  }
+  commit('Geruild: ' + oud.naam + ' → ' + nieuw);
+}
+setInterval(() => {
+  if (S.zoekTot && Date.now() >= S.zoekTot) verdeelZoek();
+  const el = $('zoek-fase');
+  if (el) el.textContent = S.zoekTot ? '⏳ Gasten geven ideeën in: nog ' + Math.ceil((S.zoekTot - Date.now()) / 1000) + ' s · ' + S.ideeen.length + ' ontvangen' : '';
+}, 500);
+
 function renderZoekFoto(){
   const el = $('zoek-foto'); if (!el) return;
   const f = S.fotos.find(x => x.type === 'zoek');
@@ -447,7 +502,8 @@ function renderZoek(){
     return `
     <div class="row">
       ${f ? `<img src="${esc(f.url)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px">` : ''}
-      <span class="name">${esc(i.naam)} ${i.getoond ? '👀' : ''}</span>
+      <span class="name">${esc(i.naam)} ${i.getoond ? '👀' : ''}${i.wie ? ' <span class="lab">voor ' + esc(i.wie) + '</span>' : ''}</span>
+      ${i.wie ? `<button data-act="zoek-ruil" data-i="${n}" title="Ander voorwerp">↻</button>` : ''}
       <span class="pts">${i.ok === true ? '+5' : i.ok === false ? '0' : '–'}</span>
       <button class="ok" data-act="zoek-ok" data-i="${n}">OK</button>
       <button class="no" data-act="zoek-nok" data-i="${n}">Niet ok</button>
@@ -694,13 +750,13 @@ function resetSpel(g){
   const vers = fresh();
   if (g !== 'gasten'){
     // Kelly en de gasten terug naar het wachtscherm als dit spel nu loopt
-    const bezig = (S.taak && S.taak.taak === g) || String(kellyScherm).startsWith(g) || lotingBezig;
+    const bezig = (S.taak && S.taak.taak === g) || String(kellyScherm).startsWith(g) || lotingBezig || (g === 'zoek' && !!S.zoekTot);
     if (bezig){ lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; send({t:'stop'}, 'kelly'); }
     if (bezig || g === 'lied') send({t:'stop'}, 'gast');
     stopSpel(g);
   }
   if (g === 'broodje'){ S.bro = vers.bro; S.voorstellen = []; }
-  if (g === 'zoek'){ S.zoek.forEach(z => { z.ok = null; z.getoond = false; }); S.voorstellen = []; }
+  if (g === 'zoek'){ stopIdeeen(); S.ideeen = []; S.zoek.forEach(z => { z.ok = null; z.getoond = false; delete z.wie; }); S.voorstellen = []; }
   if (g === 'bekken'){ S.raak = 0; send({t:'raak', n: 0}, 'kelly'); send({t:'raak', n: 0}, 'gast'); }
   if (g === 'pamper'){ stopTimer(); S.pamper = vers.pamper; send({t:'tick', rest: 60}, 'kelly'); }
   if (g === 'lied'){ S.lied = vers.lied; if (!S.lied.stemmen) S.lied.stemmen = {}; S.tekst = vers.tekst; }
@@ -802,6 +858,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (a === 'stop-kelly' || a === 'reset' || a === 'solo'){ lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; }
+  if (a === 'stop-kelly' || a === 'reset' || /^start-/.test(a) && a !== 'start-zoek') stopIdeeen();
   if (a === 'solo'){ send({t:'solo'}, 'kelly'); return commit('Kelly speelt verder zonder helper'); }
 
   if (a === 'spel-reset'){
@@ -831,7 +888,12 @@ document.addEventListener('click', e => {
       S.voorstellen = S.voorstellen.filter(x => String(x.id) !== t.dataset.id);
       return commit('Voorstel genegeerd' + (v ? ': ' + v.tekst : ''));
     }
-    case 'start-zoek': send({t:'start', o:'zoek', items: S.zoek.map(z => z.naam)}, 'kelly'); startSpel('zoek'); return commit('Zoektocht gestart bij Kelly');
+    case 'start-zoek':
+      if (S.zoekTot) return;
+      S.ideeen = []; S.zoekTot = Date.now() + 30000;
+      send({t:'zoek-wacht', sec: 30}, 'kelly'); send({t:'zoek-ideeen', sec: 30}, 'gast');
+      return commit('Zoektocht: de gasten geven 30 seconden ideeën in');
+    case 'zoek-ruil': return ruilZoek(i);
     case 'start-bekken':
       S.raak = 0;
       send({t:'start', o:'bekken'}, 'kelly'); startSpel('bekken');

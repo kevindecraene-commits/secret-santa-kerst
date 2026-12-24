@@ -212,6 +212,8 @@ function onRegie(m){
       helpt = ''; $('helper').style.display = 'none'; naarPamper({t:'solo'});
       if (order.length) renderBroodje();
       break;
+    case 'zoek-wacht': zoekWacht(m.sec); break;
+    case 'zoek-lijst': zoekItems = m.items || []; renderZoek(); break;
     case 'zoek-ok':  zoekStatus[m.naam] = true;  renderZoek(); break;
     case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
     case 'tick':     rest = m.rest; renderPamper(); break;
@@ -241,12 +243,22 @@ function loting(m){
   lotTimers.push(setTimeout(middenWeg, 6800));
 }
 let helpt = '';
+function zoekWacht(sec){
+  stopLoting(); show('wacht');
+  const eind = Date.now() + sec * 1000;
+  const toon = () => {
+    midden('<div class="klein">De gasten bedenken wat jij moet zoeken…</div><div class="big">' + Math.max(0, Math.ceil((eind - Date.now()) / 1000)) + '</div>');
+    $('midden').style.background = '#1f462d';
+  };
+  toon(); lotTimers.push(setInterval(toon, 500));
+}
 function start(m){
   helpt = m.helper || '';
   $('uitleg-helper').innerHTML = helpt ? '🤝 <b>' + esc(helpt) + '</b> ziet de bestelling op zijn telefoon. Jij niet: vraag het!' : '';
   switch (m.o){
     case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
     case 'zoek':
+      stopLoting(); if (helpt){ $('helper').textContent = '🤝 Helper: ' + helpt; $('helper').style.display = 'block'; }
       zoekItems = m.items || []; zoekStatus = {};
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
       break;

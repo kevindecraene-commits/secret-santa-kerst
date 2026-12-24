@@ -210,6 +210,8 @@ function helperFoto(taak, i){
 }
 function onRegie(m){
   if (m.t === 'raak'){ if ($('h-raak')) $('h-raak').textContent = m.n + ' / 5'; return; }
+  if (m.t === 'zoek-ideeen') return ideeenStart(m.sec);
+  if (m.t === 'zoek-ideeen-klaar' || m.t === 'stop' || m.t === 'loting') ideeenStop();
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }
   if (m.t === 'help'){
     if (m.aan !== naam || !helperTaak) return;
@@ -238,6 +240,25 @@ function onRegie(m){
       $('voorstel-kaart').classList.toggle('hide', m.fase !== 'broodje');
       break;
   }
+}
+
+let ideeTimer = null;
+function ideeenStart(sec){
+  clearInterval(ideeTimer);
+  const eind = Date.now() + sec * 1000, uit = $('voorstel-kaart').querySelector('.muted');
+  const toon = () => {
+    const rest = Math.ceil((eind - Date.now()) / 1000);
+    if (rest <= 0) return ideeenStop();
+    uit.textContent = '⏳ ' + rest + ' s: wat moeten ze gaan zoeken? Je mag meer dan één ding insturen.';
+  };
+  lotWeg(); helperWeg(); $('wacht').classList.add('hide');
+  $('voorstel-note').textContent = ''; $('voorstel-kaart').classList.remove('hide');
+  toon(); ideeTimer = setInterval(toon, 500);
+}
+function ideeenStop(){
+  if (!ideeTimer) return;
+  clearInterval(ideeTimer); ideeTimer = null;
+  $('voorstel-kaart').classList.add('hide'); $('wacht').classList.remove('hide');
 }
 
 function stuurVoorstel(){
