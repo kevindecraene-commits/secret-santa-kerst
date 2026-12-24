@@ -50,6 +50,16 @@
 </div>
 
 <!-- 1. Broodjesrush -->
+<div class="view" id="v-broodje-uitleg">
+  <h1>1. Broodjesrush</h1>
+  <div class="card" style="font-size:17px;line-height:1.5">
+    <p style="margin-top:0"><b>Wat is de bedoeling?</b><br>Je staat achter de toonbank. Maak minstens <b>5 goede broodjes</b>.</p>
+    <p>1. Lees de bestelling.<br>2. Tik de ingrediënten aan in <b>exact die volgorde</b>, van onder naar boven.<br>3. Klaar? Tik op <b>Broodje klaar</b>. Meteen komt de volgende bestelling.</p>
+    <p style="margin-bottom:0">Een fout broodje telt niet mee. De tijd start pas als je op de knop hieronder tikt.</p>
+  </div>
+  <button class="gold" onclick="broodjeBeginnen()">Start de opdracht</button>
+</div>
+
 <div class="view" id="v-broodje">
   <h1>1. Broodjesrush</h1>
   <div class="card">
@@ -229,7 +239,7 @@ function onRegie(m){
 
 function start(m){
   switch (m.o){
-    case 'broodje': broodjesKlaar = 0; newOrder(); show('broodje'); break;
+    case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
     case 'zoek':
       zoekItems = m.items || []; zoekStatus = {};
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
@@ -336,6 +346,12 @@ function broodjeSVG(list){
     + `<rect x="34" y="288" width="232" height="26" rx="10" fill="#D9A05B"/></svg>`;
 }
 function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function broodjeBeginnen(){
+  if (huidigScherm !== 'broodje-uitleg') return;   // geen dubbele start bij twee keer tikken
+  show('broodje');
+  send({t:'broodje-go'});
+  newOrder();
+}
 function newOrder(){
   order = shuffle(INGR).slice(0, 3);
   sel = [];

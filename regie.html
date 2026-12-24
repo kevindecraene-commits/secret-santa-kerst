@@ -57,13 +57,9 @@
 </header>
 
 <main>
-  <section style="grid-column:1/-1">
-    <h2>Speltimers <span id="spel-kop"></span></h2>
-    <p class="hint">Start een spel met de knop in de sectie eronder. Hier zie je of het actief is en hoeveel tijd er nog is. Je kunt de tijd per spel aanpassen (in minuten).</p>
-    <div id="spel-timers"></div>
-  </section>
   <section>
     <h2>1. Broodjesrush <span id="pts-b"></span></h2>
+    <div id="timer-broodje"></div>
     <p class="hint">Telt automatisch mee als Kelly klaar is.</p>
     <button class="ok" data-act="start-broodje">Start broodjesrush</button>
     <div class="row"><span class="name">Goed</span><span id="bro-goed">0</span></div>
@@ -76,6 +72,7 @@
 
   <section>
     <h2>2. Zoektocht (camera) <span id="pts-z"></span></h2>
+    <div id="timer-zoek"></div>
     <p class="hint">Kelly stuurt een foto. Jij klikt OK of Niet ok. Goed = 5 pt.</p>
     <button class="ok" data-act="start-zoek">Start zoektocht</button>
     <div id="zoek-foto" style="margin-top:6px"></div>
@@ -90,6 +87,7 @@
 
   <section>
     <h2>3. Gekke bekken <span id="pts-k"></span></h2>
+    <div id="timer-bekken"></div>
     <p class="hint">Gasten stemmen op hun telefoon (0 tot 10). Jij mag ook stemmen. De score is het gemiddelde. Kelly trekt minimaal 10 foto's: <b id="bek-teller">0</b> ontvangen.</p>
     <button class="ok" data-act="start-bekken">Start gekke bekken bij Kelly</button>
     <div id="bekken" style="margin-top:6px"></div>
@@ -123,6 +121,7 @@
 
   <section>
     <h2>5. Lied <span id="pts-l"></span></h2>
+    <div id="timer-lied"></div>
     <p class="hint">Gasten stemmen ja of nee. Publiek = geslaagd als er meer ja's dan nee's zijn (5 pt).</p>
     <button class="ok" data-act="start-lied">Start lied bij Kelly</button>
     <div id="liedtekst" style="margin:8px 0"></div>
@@ -258,7 +257,7 @@ luister(TOPIC_KELLY, 'kelly');
 luister(TOPIC_GAST, 'gast');
 
 let kellyLaatst = 0, kellyScherm = '', kellyGestart = '';
-const SCHERM_NAAM = {broodje:'broodjesrush', zoek:'zoektocht', bekken:'gekke bekken', pamper:'pamper-timer', lied:'liedje', wacht:'wachtscherm'};
+const SCHERM_NAAM = {'broodje-uitleg':'uitleg broodjesrush', broodje:'broodjesrush', zoek:'zoektocht', bekken:'gekke bekken', pamper:'pamper-timer', lied:'liedje', wacht:'wachtscherm'};
 function kellyStatus(){
   const el = $('status'); if (!el) return;
   const online = kellyLaatst && (Date.now() - kellyLaatst) < 25000;
@@ -277,6 +276,9 @@ function handleKelly(m){
     case 'hartslag':
       kellyLaatst = Date.now(); kellyScherm = m.scherm || 'wacht';
       return;
+    case 'broodje-go':
+      startSpel('broodje'); renderSpelTimers();
+      return commit('Kelly heeft de uitleg gelezen: broodjesrush loopt');
     case 'broodje-bestelling':
       S.bro.order = m.bestelling; S.bro.volgorde = m.volgorde || []; S.bro.live = []; S.bro.fouten = 0;
       return commit('Kelly krijgt bestelling (vaste volgorde): ' + m.bestelling);
@@ -617,29 +619,29 @@ function startSpel(g){
   const min = Number((S.spelen[g] || {}).min) || 3;
   S.spelen[g] = {min, eind: Date.now() + min*60000};
 }
-function stopSpel(g){ if (S.spelen && S.spelen[g]) S.spelen[g].eind = 0; }
+function stopSpel(g){ if (S.spelen && S.spelen[g]){ S.spelen[g].eind = 0; S.spelen[g].wacht = false; } }
 function stopAlleSpelen(){ Object.keys(S.spelen || {}).forEach(stopSpel); }
 function renderSpelTimers(){
-  const box = $('spel-timers'); if (!box) return;
   if (!S.spelen) S.spelen = fresh().spelen;
-  const nu = Date.now(); let actief = 0;
-  box.innerHTML = Object.keys(SPEL_NAAM).map(g => {
+  const nu = Date.now();
+  Object.keys(SPEL_NAAM).forEach(g => {
+    const box = $('timer-' + g); if (!box) return;
+    // de rij maar één keer opbouwen, zodat je rustig in het minutenvak kan typen
+    if (!box.firstChild) box.innerHTML = `<div class="spel-rij">
+      <span class="staat"></span><span class="klok"></span>
+      <label class="lab">min <input type="number" min="1" max="30" data-spelmin="${g}"></label>
+      <button data-act="spel-stop" data-g="${g}">stop</button></div>`;
     const sp = S.spelen[g] || {min:3, eind:0};
     const rest = sp.eind ? Math.ceil((sp.eind - nu)/1000) : 0;
     const loopt = rest > 0;
-    if (loopt) actief++;
-    const klok = loopt ? fmt(rest) : (sp.eind ? '00:00' : '--:--');
-    const staat = loopt ? '<span style="color:#1f6b3a;font-weight:700">● actief</span>'
-      : (sp.eind ? '<span style="color:#c9962b;font-weight:700">● tijd om!</span>' : '<span class="lab">niet actief</span>');
-    return `<div class="spel-rij ${loopt?'actief':''}">
-      <span class="naam">${SPEL_NAAM[g]}</span>
-      <span class="staat">${staat}</span>
-      <span class="klok">${klok}</span>
-      <label class="lab">min <input type="number" min="1" max="30" value="${sp.min}" data-spelmin="${g}"></label>
-      <button data-act="spel-stop" data-g="${g}">stop</button>
-    </div>`;
-  }).join('');
-  $('spel-kop').textContent = actief ? actief + ' actief' : 'niets actief';
+    box.firstElementChild.classList.toggle('actief', loopt);
+    box.querySelector('.klok').textContent = loopt ? fmt(rest) : (sp.eind ? '00:00' : '--:--');
+    box.querySelector('.staat').innerHTML = loopt ? '<span style="color:#1f6b3a;font-weight:700">● actief</span>'
+      : sp.wacht ? '<span style="color:#c9962b;font-weight:700">● Kelly leest de uitleg</span>'
+      : sp.eind ? '<span style="color:#c9962b;font-weight:700">● tijd om!</span>' : '<span class="lab">niet actief</span>';
+    const inp = box.querySelector('input');
+    if (document.activeElement !== inp) inp.value = sp.min;
+  });
 }
 function fmt(sec){ const m = Math.floor(sec/60), r = sec%60; return String(m).padStart(2,'0') + ':' + String(r).padStart(2,'0'); }
 document.addEventListener('change', e => {
@@ -708,7 +710,9 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'start-broodje':
       S.bro.klaar = 0;
-      send({t:'start', o:'broodje'}, 'kelly'); startSpel('broodje');
+      send({t:'start', o:'broodje'}, 'kelly'); stopSpel('broodje');
+      if (!S.spelen) S.spelen = fresh().spelen;
+      S.spelen.broodje.wacht = true;   // de klok start als Kelly doorklikt
       send({t:'fase', fase:'broodje'}, 'gast');
       return commit('Broodjesrush gestart bij Kelly (gasten kunnen voorstellen doen)');
     case 'voorstel-ok': {
