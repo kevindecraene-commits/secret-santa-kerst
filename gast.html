@@ -21,9 +21,12 @@
   .tekst{background:#fff;border-radius:10px;padding:10px;white-space:pre-wrap;color:#2a2420;font-size:15px}
   .big{font-size:56px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
   .done{font-weight:700;color:#1f6b3a}
+  #lot{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(31,70,45,.97);color:#fff;font-size:22px}
+  #lot .naam{font-size:52px;font-weight:800;margin:16px 0}
 </style>
 </head>
 <body>
+<div id="lot"></div>
 <div class="wrap">
 
   <!-- Inloggen met naam -->
@@ -135,7 +138,36 @@ DB.ref(TOPIC_GAST).orderByChild('ts').startAt(START).on('child_added', snap => {
   if (m && m.van === 'regie') onRegie(m);
 });
 
+let lotTimers = [];
+function lotWeg(){
+  lotTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lotTimers = [];
+  $('lot').style.display = 'none';
+}
+function lotToon(kop, wie, onder){
+  $('lot').innerHTML = '<div>' + esc(kop) + '</div><div class="naam">' + esc(wie) + '</div>' + (onder || '');
+  $('lot').style.display = 'flex';
+}
+function loting(m){
+  lotWeg();
+  const namen = m.namen && m.namen.length ? m.namen : [m.winnaar];
+  let i = 0;
+  const draai = setInterval(() => lotToon('🎲 Wie helpt Kelly bij ' + m.opdracht + '?', namen[i++ % namen.length]), 130);
+  lotTimers.push(draai);
+  lotTimers.push(setTimeout(() => {
+    clearInterval(draai);
+    if (m.winnaar === naam){
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      lotToon('🤝 Jij bent gekozen!', 'Jij helpt Kelly', '<div>Ga snel naast haar zitten.</div><button onclick="lotWeg()" style="margin-top:18px">Ok, ik kom</button>');
+    } else {
+      lotToon('🤝 De helper is', m.winnaar);
+      lotTimers.push(setTimeout(lotWeg, 4000));
+    }
+  }, 4000));
+}
 function onRegie(m){
+  if (m.t === 'loting') return loting(m);
+  if (m.t === 'wie'){ if (naam) send({t:'join'}); return; }
+  if (m.t === 'stop') lotWeg();
   switch (m.t){
     case 'opdracht':
       if (m.aan !== naam) return;

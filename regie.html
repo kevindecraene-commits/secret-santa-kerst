@@ -57,6 +57,19 @@
 </header>
 
 <main>
+  <section style="grid-column:1/-1">
+    <h2>Inchecken (voor de eerste opdracht)</h2>
+    <p class="hint">Gasten scannen de code en typen hun naam. Bij elke opdracht die je start, loot de app zelf wie Kelly helpt.</p>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+      <div id="qr-checkin"></div>
+      <div style="flex:1;min-width:220px">
+        <div style="font-weight:700">Ingecheckt: <span id="checkin-aantal">0</span></div>
+        <div id="checkin-namen" style="margin:6px 0"></div>
+        <div id="helper-nu" style="font-size:20px;font-weight:800;color:#1f6b3a"></div>
+        <div class="lab" id="url-checkin" style="word-break:break-all;margin-top:6px"></div>
+      </div>
+    </div>
+  </section>
   <section>
     <h2>1. Broodjesrush <span id="pts-b"></span></h2>
     <div id="timer-broodje"></div>
@@ -211,7 +224,7 @@ function fresh(){
     fotos: [],
     voorstellen: [],
     bekkenTeller: 0,
-    gasten: [],
+    gasten: [], beurten: {}, helper: '',
     opdrachten: [],
     antwoorden: [],
     log: []
@@ -255,6 +268,7 @@ function luister(pad, kanaal){
 }
 luister(TOPIC_KELLY, 'kelly');
 luister(TOPIC_GAST, 'gast');
+setTimeout(() => send({t:'wie'}, 'gast'), 1500);
 
 let kellyLaatst = 0, kellyScherm = '', kellyGestart = '';
 const SCHERM_NAAM = {'broodje-uitleg':'uitleg broodjesrush', broodje:'broodjesrush', zoek:'zoektocht', bekken:'gekke bekken', pamper:'pamper-timer', lied:'liedje', wacht:'wachtscherm'};
@@ -611,7 +625,7 @@ function render(){
     <div class="lab">Fouten bij deze bestelling: ${b.fouten || 0}</div>
     <div class="lab">Goede broodjes: ${b.klaar || 0} van minimaal 5</div>
     <div style="max-width:180px">${broodjeSVG(live)}</div>`;
-  renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderAntwoorden(); renderLog();
+  renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderCheckin(); renderAntwoorden(); renderLog();
 }
 const SPEL_NAAM = {broodje:'1. Broodjesrush', zoek:'2. Zoektocht', bekken:'3. Gekke bekken', lied:'5. Liedje'};
 function startSpel(g){
@@ -621,6 +635,43 @@ function startSpel(g){
 }
 function stopSpel(g){ if (S.spelen && S.spelen[g]){ S.spelen[g].eind = 0; S.spelen[g].wacht = false; } }
 function stopAlleSpelen(){ Object.keys(S.spelen || {}).forEach(stopSpel); }
+/* ===== Loting: wie helpt Kelly? ===== */
+const LOT_NAAM = {'start-broodje':'de broodjesrush', 'start-zoek':'de zoektocht', 'start-bekken':'de gekke bekken', 'start-pamper':'de pamper-paniek', 'start-lied':'het lied', 'start-opdracht':'de fotoopdracht'};
+let lotingBezig = false, lotingNr = 0, magDoor = false;
+function moetLoten(a){
+  if (!LOT_NAAM[a] || !S.gasten.length) return false;
+  if (a === 'start-pamper') return !timerId && !S.pamper.klaar && S.pamper.rest === 60;   // niet bij hervatten na pauze
+  if (a === 'start-opdracht') return !!($('op-tekst').value || '').trim();
+  return true;
+}
+function loot(a){
+  if (!S.beurten) S.beurten = {};
+  // wie nog het minst aan de beurt kwam, gaat eerst
+  const minst = Math.min(...S.gasten.map(g => S.beurten[g] || 0));
+  const pot = S.gasten.filter(g => (S.beurten[g] || 0) === minst);
+  const winnaar = pot[Math.floor(Math.random() * pot.length)];
+  const bericht = {t:'loting', namen: S.gasten.slice(), winnaar, opdracht: LOT_NAAM[a]};
+  send(Object.assign({}, bericht), 'kelly'); send(Object.assign({}, bericht), 'gast');
+  S.helper = ''; lotingBezig = true; const nr = ++lotingNr;
+  commit('Loting voor ' + LOT_NAAM[a] + '…');
+  setTimeout(() => {
+    if (nr !== lotingNr) return;
+    S.helper = winnaar; commit('🎲 ' + winnaar + ' helpt Kelly bij ' + LOT_NAAM[a]);
+  }, 4000);
+  setTimeout(() => {
+    if (nr !== lotingNr) return;
+    lotingBezig = false; S.beurten[winnaar] = (S.beurten[winnaar] || 0) + 1;
+    magDoor = true;
+    document.querySelector(`[data-act="${a}"]`).click();
+    magDoor = false;
+  }, 7000);
+}
+function renderCheckin(){
+  $('checkin-aantal').textContent = S.gasten.length;
+  $('checkin-namen').innerHTML = S.gasten.map(g => `<span class="chip">${esc(g)}</span>`).join(' ') || '<span class="hint">Nog niemand.</span>';
+  $('helper-nu').textContent = lotingBezig && !S.helper ? '🎲 Loting bezig…' : (S.helper ? '🤝 Helper: ' + S.helper : '');
+}
+
 function renderSpelTimers(){
   if (!S.spelen) S.spelen = fresh().spelen;
   const nu = Date.now();
@@ -706,6 +757,13 @@ document.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.act;
   const i = Number(t.dataset.i);
+
+  // eerst loten wie Kelly helpt, daarna pas start de opdracht
+  if (!magDoor && moetLoten(a)){
+    if (!lotingBezig) loot(a);
+    return;
+  }
+  if (a === 'stop-kelly' || a === 'reset'){ lotingNr++; lotingBezig = false; S.helper = ''; }
 
   switch (a) {
     case 'start-broodje':
@@ -813,7 +871,7 @@ document.addEventListener('click', e => {
       send({t:'fase', fase:'uit'}, 'gast');
       return commit('Kelly terug naar wachtscherm');
     case 'reset':
-      stopTimer(); S = fresh(); send({t:'stop'}, 'kelly'); send({t:'stop'}, 'gast');
+      stopTimer(); S = fresh(); send({t:'stop'}, 'kelly'); send({t:'stop'}, 'gast'); send({t:'wie'}, 'gast');
       return commit('Alles gereset');
   }
 });
@@ -824,9 +882,11 @@ render();
 $('url-kelly').textContent = KELLY_URL;
 $('url-gast').textContent = GAST_URL;
 try {
+  $('url-checkin').textContent = GAST_URL;
   if (window.QRCode){
     new QRCode($('qr-kelly'), {text: KELLY_URL, width: 140, height: 140});
     new QRCode($('qr-gast'), {text: GAST_URL, width: 140, height: 140});
+    new QRCode($('qr-checkin'), {text: GAST_URL, width: 220, height: 220});
   }
 } catch(e){}
 </script>

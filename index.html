@@ -36,11 +36,13 @@
   #midden .klein{font-size:26px;font-weight:700}
   /* tekst die rechtstreeks op de groene achtergrond staat moet leesbaar zijn */
   .view > p.muted, .view > p.center{color:#f3ead8;font-size:15px}
-  #pamperframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:#2f5d50}
+  #pamperframe{position:fixed;inset:0;width:100%;height:calc(100% - 46px);border:0;z-index:20;background:#2f5d50}
+  #helper{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:40;display:none;background:#fff;color:#1f6b3a;font-weight:800;border:2px solid #c9962b;border-radius:999px;padding:6px 16px;white-space:nowrap;pointer-events:none}
 </style>
 </head>
 <body>
 <div id="midden"></div>
+<div id="helper"></div>
 
 <!-- Wachtscherm -->
 <div class="view on" id="v-wacht">
@@ -228,15 +230,35 @@ function camOff(){
 function onRegie(m){
   switch (m.t){
     case 'start':    start(m); break;
+    case 'loting':   loting(m); break;
     case 'zoek-ok':  zoekStatus[m.naam] = true;  renderZoek(); break;
     case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
     case 'tick':     rest = m.rest; renderPamper(); break;
     // (de klok loopt ook lokaal, zie hieronder)
     case 'effect':   naarPamper({t:'effect', e: m.e}); break;
-    case 'stop':     naarPamper({t:'stop'}); show('wacht'); break;
+    case 'stop':     stopLoting(); naarPamper({t:'stop'}); show('wacht'); break;
   }
 }
 
+let lotTimers = [];
+function stopLoting(){
+  lotTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lotTimers = [];
+  middenWeg(); $('helper').style.display = 'none';
+}
+function loting(m){
+  stopLoting(); show('wacht');
+  const namen = m.namen && m.namen.length ? m.namen : [m.winnaar];
+  let i = 0;
+  const toonNaam = (kop, naam) => { midden('<div class="klein">' + esc(kop) + '</div><div style="font-size:56px;font-weight:800;margin:16px 0">' + esc(naam) + '</div>'); $('midden').style.background = '#1f462d'; };
+  const draai = setInterval(() => toonNaam('🎲 Wie helpt jou bij ' + m.opdracht + '?', namen[i++ % namen.length]), 130);
+  lotTimers.push(draai);
+  lotTimers.push(setTimeout(() => {
+    clearInterval(draai);
+    toonNaam('🤝 Jouw helper is', m.winnaar);
+    $('helper').textContent = '🤝 Helper: ' + m.winnaar; $('helper').style.display = 'block';
+  }, 4000));
+  lotTimers.push(setTimeout(middenWeg, 6800));
+}
 function start(m){
   switch (m.o){
     case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
@@ -412,6 +434,7 @@ function renderZoek(){
 let middenTimer = null;
 function midden(html, duurMs){
   clearTimeout(middenTimer);
+  $('midden').style.background = '';
   $('midden').innerHTML = html;
   $('midden').style.display = 'flex';
   if (duurMs) middenTimer = setTimeout(middenWeg, duurMs);
