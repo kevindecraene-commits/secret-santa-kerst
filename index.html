@@ -45,7 +45,23 @@
 <div id="helper"></div>
 
 <!-- Wachtscherm -->
-<div class="view on" id="v-wacht">
+<!-- Welkom: eerst de uitleg lezen -->
+<div class="view on" id="v-welkom">
+  <div class="card" style="font-size:18px;line-height:1.5">
+    <h1 style="color:#b3262e">🎄 Lieve Kelly,</h1>
+    <p>Dit jaar krijg je je Secret Santa niet zomaar. Je mag ervoor werken!</p>
+    <p>Ik heb een paar opdrachten voor je klaargezet: broodjes maken, dingen zoeken, een gevecht met fles en pan, een baby verschonen, een lied schrijven en op de foto gaan.</p>
+    <p><b>Zo werkt het:</b></p>
+    <p>🤝 Je staat er niet alleen voor. Bij een opdracht wordt er geloot wie van de anderen je helpt.</p>
+    <p>📱 Houd deze pagina open. Zodra ik een opdracht start, verschijnt ze vanzelf.</p>
+    <p>📷 Vraagt je telefoon om de camera? Tik op <b>Toestaan</b>.</p>
+    <p>⭐ Ik kijk mee en geef de punten. Omkopen mag je proberen.</p>
+    <p>Veel plezier en zalig kerstfeest!<br><b>Je broer, Kevin</b></p>
+    <div class="center"><button class="gold" style="font-size:22px;padding:16px 28px" onclick="show('wacht')">Ik ben er klaar voor!</button></div>
+  </div>
+</div>
+
+<div class="view" id="v-wacht">
   <h1>Hoi Kelly!</h1>
   <div class="wacht">🎄</div>
   <p class="center">Wacht op de volgende opdracht…</p>
@@ -117,7 +133,7 @@
     <div id="opdracht-tekst" style="font-size:22px;font-weight:700;margin-top:6px"></div>
   </div>
   <div class="stage"><video id="opvid" playsinline muted></video></div>
-  <button class="gold" onclick="opdrachtFoto()">Maak de foto</button>
+  <button class="gold" id="opknop" onclick="opdrachtFoto()">Maak de foto</button>
   <p class="center muted" id="onote"></p>
 </div>
 
@@ -164,6 +180,7 @@ let order = [];
 let sel = [];
 let zoekItems = [];
 let zoekStatus = {};
+let zoekVerstuurd = {}, helperItems = [];
 let curZoek = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -174,7 +191,7 @@ function send(o){
   DB.ref(TOPIC).push(o).catch(() => {});
 }
 
-let huidigScherm = 'wacht';
+let huidigScherm = 'welkom';
 const MIN_BROODJES = 5;
 let broodjesKlaar = 0;
 function show(id){
@@ -214,8 +231,10 @@ function onRegie(m){
       break;
     case 'zoek-wacht': zoekWacht(m.sec); break;
     case 'zoek-lijst': zoekItems = m.items || []; renderZoek(); break;
-    case 'zoek-ok':  zoekStatus[m.naam] = true;  renderZoek(); break;
-    case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
+    case 'zoek-status': zoekStatus[m.naam] = m.ok; renderZoek(); break;
+    case 'opdracht-status':
+      if (huidigScherm === 'opdracht') $('onote').textContent = (m.ok ? '✅ Goedgekeurd: ' : '❌ Afgekeurd: ') + (m.wie === 'Kelly' ? 'jouw foto' : 'de foto van ' + m.wie);
+      break;
     case 'tick':     rest = m.rest; renderPamper(); break;
     // (de klok loopt ook lokaal, zie hieronder)
     case 'effect':   naarPamper({t:'effect', e: m.e}); break;
@@ -247,19 +266,22 @@ function zoekWacht(sec){
   stopLoting(); show('wacht');
   const eind = Date.now() + sec * 1000;
   const toon = () => {
-    midden('<div class="klein">De gasten bedenken wat jij moet zoeken…</div><div class="big">' + Math.max(0, Math.ceil((eind - Date.now()) / 1000)) + '</div>');
+    const rest = Math.ceil((eind - Date.now()) / 1000);
+    midden(rest > 0 ? '<div class="klein">De gasten bedenken wat jij moet zoeken…</div><div class="big">' + rest + '</div>'
+      : '<div class="klein">Kevin kijkt de voorstellen na…</div><div class="big">⏳</div>');
     $('midden').style.background = '#1f462d';
   };
   toon(); lotTimers.push(setInterval(toon, 500));
 }
 function start(m){
   helpt = m.helper || '';
+  lotTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lotTimers = []; middenWeg();
   $('uitleg-helper').innerHTML = helpt ? '🤝 <b>' + esc(helpt) + '</b> ziet de bestelling op zijn telefoon. Jij niet: vraag het!' : '';
   switch (m.o){
     case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
     case 'zoek':
       stopLoting(); if (helpt){ $('helper').textContent = '🤝 Helper: ' + helpt; $('helper').style.display = 'block'; }
-      zoekItems = m.items || []; zoekStatus = {};
+      zoekItems = m.items || []; zoekStatus = {}; zoekVerstuurd = {}; helperItems = m.helperItems || [];
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
       break;
     case 'bekken':
@@ -270,7 +292,7 @@ function start(m){
     case 'opdracht':
       opdrachtTekst = m.tekst || '';
       $('opdracht-tekst').textContent = opdrachtTekst;
-      $('onote').textContent = '';
+      $('onote').textContent = ''; $('opknop').disabled = false;
       show('opdracht'); camOn($('opvid'), 'user');
       break;
   }
@@ -422,9 +444,12 @@ function klaarBroodje(){
 function renderZoek(){
   $('zoeklijst').innerHTML = zoekItems.map((n, i) => {
     const s = zoekStatus[n];
-    const mark = s === true ? '✅' : s === false ? '❌' : '';
-    return `<div class="row"><span>${esc(n)} ${mark}</span><button class="gold" onclick="toon(${i})">Ik toon het</button></div>`;
+    const rechts = s === true ? '<b style="color:#1f6b3a">✅ Goed</b>' : s === false ? '<b style="color:#b3262e">❌ Niet goed</b>'
+      : zoekVerstuurd[n] ? '<b style="color:#c9962b">⏳ Verstuurd</b>' : `<button class="gold" onclick="toon(${i})">Ik toon het</button>`;
+    return `<div class="row"><span>${esc(n)}</span>${rechts}</div>`;
   }).join('') || '<p class="muted">Nog geen opdracht.</p>';
+  if (helpt && helperItems.length) $('zoeklijst').innerHTML += '<div class="muted" style="margin-top:10px"><b>' + esc(helpt) + ' zoekt:</b></div>'
+    + helperItems.map(n => `<div class="row"><span>${esc(n)}</span><span>${zoekStatus[n] === true ? '✅' : zoekStatus[n] === false ? '❌' : '…'}</span></div>`).join('');
 }
 let middenTimer = null;
 function midden(html, duurMs){
@@ -436,12 +461,14 @@ function midden(html, duurMs){
 }
 function middenWeg(){ $('midden').style.display = 'none'; }
 function toon(i){
+  if (zoekVerstuurd[zoekItems[i]]) return;
   curZoek = zoekItems[i];
   send({t:'zoek-toon', naam: curZoek});
   if (!$('zoekvid').videoWidth){
     midden('<div class="klein">Camera is nog niet klaar.<br>Wacht even en tik opnieuw.</div>', 4000);
     return;
   }
+  zoekVerstuurd[curZoek] = true; renderZoek();   // één foto per voorwerp
   let n = 3;
   midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>');
   const teller = setInterval(() => {
@@ -489,6 +516,7 @@ let opdrachtTekst = '';
 function opdrachtFoto(){
   if (!$('opvid').videoWidth){ $('onote').textContent = 'Camera is nog niet klaar. Wacht even en probeer opnieuw.'; return; }
   const tekst = opdrachtTekst;
+  $('opknop').disabled = true;
   let n = 3;
   midden('<div class="big">' + n + '</div><div class="klein">' + esc(tekst) + '</div>');
   const teller = setInterval(() => {

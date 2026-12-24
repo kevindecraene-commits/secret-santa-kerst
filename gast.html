@@ -178,14 +178,25 @@ function toonTaak(m){
   const uitleg = t => `<p style="font-size:17px;font-weight:700">${t}</p>`;
   let h = '';
   if (m.taak === 'broodje') h = uitleg('Alleen jij ziet de bestelling. Roep de lagen één voor één door naar Kelly, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
-  if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span>${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</div>`).join('');
+  if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span><span id="h-zoek-${i}">${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</span></div>`).join('');
   if (m.taak === 'bekken') h = uitleg('Fles en pan! Jij krijgt het deksel of vergiet. Blinddoek om en weer de fles van Kelly af. Raakt ze jou 5 keer, dan haalt ze de opdracht.') + '<div class="big" id="h-raak">0 / 5</div>';
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
   if (m.taak === 'lied') h = uitleg('Kelly schrijft de titel en het refrein. Jij schrijft de 3 regels.') + '<textarea id="h-regels" rows="3" placeholder="3 regels"></textarea>' + knop('Stuur naar Kelly', 'stuurRegels()');
-  if (m.taak === 'opdracht') h = uitleg('Opdracht: ' + esc(m.tekst)) + knop('📷 Neem de foto', "helperFoto('opdracht')");
+  if (m.taak === 'opdracht') h = uitleg('Opdracht: ' + esc(m.tekst)) + '<span id="h-opdracht">' + knop('📷 Neem de foto', "helperFoto('opdracht')") + '</span>';
   $('helper-inhoud').innerHTML = h; $('helper-note').textContent = '';
+  if (m.taak === 'zoek') (m.items || []).forEach(it => {
+    if ((m.verstuurd || []).includes(it)) zoekMerk(it, null);
+    if (m.status && it in m.status) zoekMerk(it, m.status[it]);
+  });
   $('helper-kaart').classList.remove('hide');
   toonBestelling();
+}
+const MERK = ok => ok === true ? '<b style="color:#1f6b3a">✅ Goed</b>' : ok === false ? '<b style="color:#b3262e">❌ Niet goed</b>' : '<b style="color:#c9962b">⏳ Verstuurd</b>';
+function zoekMerk(item, ok){
+  if (!helperTaak || helperTaak.taak !== 'zoek') return;
+  const i = (helperTaak.items || []).indexOf(item);
+  const el = i >= 0 && $('h-zoek-' + i);
+  if (el) el.innerHTML = MERK(ok);
 }
 function geef(wat){
   send({t:'geef', wat});
@@ -203,7 +214,11 @@ function helperFoto(taak, i){
   input.onchange = async () => {
     const f = input.files[0]; if (!f) return;
     $('helper-note').textContent = 'Foto wordt verstuurd…';
-    try { send({t:'foto', taak, item, url: await verklein(f)}); $('helper-note').textContent = 'Foto verstuurd!'; }
+    try {
+      send({t:'foto', taak, item, url: await verklein(f)}); $('helper-note').textContent = 'Foto verstuurd!';
+      if (taak === 'zoek') zoekMerk(item, null);          // één foto per voorwerp
+      else if ($('h-opdracht')) $('h-opdracht').innerHTML = MERK(null);
+    }
     catch(e){ $('helper-note').textContent = 'Versturen mislukt, probeer opnieuw.'; }
   };
   input.click();
@@ -212,7 +227,10 @@ function onRegie(m){
   if (m.t === 'raak'){ if ($('h-raak')) $('h-raak').textContent = m.n + ' / 5'; return; }
   if (m.t === 'loting' || m.t === 'taak' || m.t === 'zoek-ideeen'){ stopTimer(); laatZien('wacht'); }   // oude invulkaart sluiten
   if (m.t === 'zoek-ideeen') return ideeenStart(m.sec);
-  if (m.t === 'zoek-ideeen-klaar' || m.t === 'stop' || m.t === 'loting') ideeenStop();
+  if (m.t === 'zoek-ideeen-klaar') return ideeenStop();
+  if (m.t === 'stop' || m.t === 'loting') ideeenStop();
+  if (m.t === 'zoek-status'){ if (m.wie === naam) zoekMerk(m.naam, m.ok); return; }
+  if (m.t === 'opdracht-status'){ if (m.wie === naam && $('h-opdracht')) $('h-opdracht').innerHTML = MERK(m.ok); return; }
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }
   if (m.t === 'help'){
     if (m.aan !== naam || !helperTaak) return;
