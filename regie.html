@@ -82,6 +82,7 @@
     <p class="hint" style="margin-top:10px">Voorstellen van gasten voor de zoektocht (verschijnen zolang Kelly de broodjes maakt):</p>
     <div id="bro-live" style="margin-top:8px"></div>
     <div id="voorstellen"></div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="broodje">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -97,6 +98,7 @@
       <input id="zoek-new" placeholder="nieuw voorwerp">
       <button data-act="zoek-add">Toevoegen</button>
     </div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="zoek">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -112,6 +114,7 @@
       </select>
       <button class="ok" data-act="bek-add">Toevoegen</button>
     </div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="bekken">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -131,6 +134,7 @@
       <button data-act="effect" data-e="beweeg">Baby beweegt weg</button>
     </div>
     <div class="banner" id="banner"></div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="pamper">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -141,6 +145,7 @@
     <div id="liedtekst" style="margin:8px 0"></div>
     <div id="lied"></div>
     <div class="row"><span class="name">Stemmen</span><span id="lied-stemmen" class="lab"></span></div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="lied">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -148,6 +153,7 @@
     <p class="hint">Schrijf een opdracht. Kelly ziet hem op haar scherm, maakt de foto en stuurt die naar jou. Goedgekeurd = 10 pt.</p>
     <div class="row"><input id="op-tekst" placeholder="bv. een foto met een kerstmuts op" style="flex:1"><button class="gold" data-act="start-opdracht">Start opdracht</button></div>
     <div class="lab" id="op-lijst" style="margin-top:6px"></div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="opdracht">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -161,6 +167,7 @@
       <button class="ok" data-act="op-stuur">Stuur</button>
     </div>
     <div id="antwoorden" style="margin-top:8px"></div>
+    <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="gasten">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
@@ -713,6 +720,37 @@ function renderCheckin(){
   $('helper-nu').textContent = lotingBezig && !S.helper ? '🎲 Loting bezig…' : (S.helper ? '🤝 Helper: ' + S.helper : '');
 }
 
+/* ===== Eén spel wissen (punten, foto's en het scherm van Kelly) ===== */
+const RESET_NAAM = {broodje:'de broodjesrush', zoek:'de zoektocht', bekken:'de gekke bekken', pamper:'de pamper-paniek', lied:'het lied', opdracht:'de fotoopdracht', gasten:'de gastenopdrachten'};
+// foto's ook echt uit de database halen
+function wisUitDatabase(past){
+  [TOPIC_KELLY, TOPIC_GAST].forEach(pad => {
+    DB.ref(pad).once('value')
+      .then(snap => snap.forEach(kind => { const v = kind.val(); if (v && past(v)) kind.ref.remove(); }))
+      .catch(() => log('Foto\'s in de database wissen mislukt'));
+  });
+}
+function resetSpel(g){
+  const vers = fresh();
+  if (g !== 'gasten'){
+    // Kelly en de gasten terug naar het wachtscherm als dit spel nu loopt
+    const bezig = (S.taak && S.taak.taak === g) || String(kellyScherm).startsWith(g) || lotingBezig;
+    if (bezig){ lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; send({t:'stop'}, 'kelly'); }
+    if (bezig || g === 'bekken' || g === 'lied') send({t:'stop'}, 'gast');
+    stopSpel(g);
+  }
+  if (g === 'broodje'){ S.bro = vers.bro; S.voorstellen = []; }
+  if (g === 'zoek'){ S.zoek.forEach(z => { z.ok = null; z.getoond = false; }); S.voorstellen = []; }
+  if (g === 'bekken'){ S.bekken = []; S.bekkenTeller = 0; }
+  if (g === 'pamper'){ stopTimer(); S.pamper = vers.pamper; send({t:'tick', rest: 60}, 'kelly'); }
+  if (g === 'lied'){ S.lied = vers.lied; if (!S.lied.stemmen) S.lied.stemmen = {}; S.tekst = vers.tekst; }
+  if (g === 'gasten'){ S.opdrachten = []; S.antwoorden = []; }
+  S.fotos = S.fotos.filter(f => f.type !== g);
+  wisUitDatabase(v => (v.t === 'foto' && (v.type === g || v.taak === g || (g === 'gasten' && v.van === 'gast' && !v.taak)))
+    || (g === 'bekken' && v.t === 'bekken-stem'));
+  commit('Gewist: ' + RESET_NAAM[g]);
+}
+
 function renderSpelTimers(){
   if (!S.spelen) S.spelen = fresh().spelen;
   const nu = Date.now();
@@ -806,6 +844,13 @@ document.addEventListener('click', e => {
   }
   if (a === 'stop-kelly' || a === 'reset' || a === 'solo'){ lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; }
   if (a === 'solo'){ send({t:'solo'}, 'kelly'); return commit('Kelly speelt verder zonder helper'); }
+
+  if (a === 'spel-reset'){
+    const g = t.dataset.g;
+    if (confirm('Alles van ' + RESET_NAAM[g] + ' wissen (punten en foto\'s)?')) resetSpel(g);
+    return;
+  }
+  if (a === 'reset') wisUitDatabase(v => v.t === 'foto' || v.t === 'bekken-stem');
 
   switch (a) {
     case 'start-broodje':

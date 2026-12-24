@@ -284,7 +284,7 @@ function start(m){
       show('bekken'); bekkenCamAan();
       break;
     case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; show('pamper'); naarPamper({t:'start', rest, helper: helpt}); break;
-    case 'lied': show('lied'); break;
+    case 'lied': ['lt','lr','lg'].forEach(id => $(id).value = ''); $('lnote').textContent = ''; show('lied'); break;
     case 'opdracht':
       opdrachtTekst = m.tekst || '';
       $('opdracht-tekst').textContent = opdrachtTekst;
