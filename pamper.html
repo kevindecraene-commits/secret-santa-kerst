@@ -113,6 +113,16 @@ const INAPP = new URLSearchParams(location.search).has('app') && window.parent !
 const meld = bericht => { if (INAPP) window.parent.postMessage(bericht, location.origin); };
 const TIJDEN = [60, 50, 42, 36];
 let level = 1, rest = 60, max = 60, fase = 'wacht', chaos = null, klok = null;
+let helper = '', heeft = {};
+const NODIG = {veeg:['doekje','een doekje'], nieuw:['luier','een schone luier'], poeder:['talk','de talk']};
+function opdrachtZin(){
+  const n = NODIG[fase];
+  return helper && n && !heeft[n[0]] ? `Vraag ${helper}: geef me ${n[1]}!` : (TEKST[fase] || '');
+}
+function ontbreekt(){
+  const n = NODIG[fase];
+  return !!(helper && n && !heeft[n[0]]);
+}
 let drag = null, tapes = [false, false], vegen = [], poeder = 0, chaosPlan = [], ctijd = null, houd = 0, tikken = 0, talkStart = 0;
 
 function el(tag, attrs, ouder){
@@ -253,7 +263,7 @@ function naar(f){
   if (f === 'veeg') vegen = [[163,285],[237,287],[158,330],[244,332],[182,268],[220,266]].map(([x, y]) => ({x, y, a:.9}));
   if (f === 'poeder') poeder = 0;
   if (f === 'tapes') tapes = [false, false];
-  if (TEKST[f] && !chaos) zeg(TEKST[f]);
+  if (TEKST[f] && !chaos) zeg(opdrachtZin());
   teken();
 }
 
@@ -263,6 +273,7 @@ svg.addEventListener('pointerdown', e => {
   const p = punt(e);
   try { svg.setPointerCapture(e.pointerId); } catch(err){}
   if (chaos) return chaosNeer(p);
+  if (ontbreekt()) return zeg(opdrachtZin());
   if (fase === 'open'){
     [[152,281],[248,281]].forEach(([x, y], i) => { if (!tapes[i] && dist(p, x, y) < 34){ tapes[i] = true; goed(); } });
     if (tapes[0] && tapes[1]) return naar('weg');
@@ -380,7 +391,7 @@ function eindChaos(ok){
   $('babyG').style.transform = ''; $('luierlaag').style.transform = '';
   gezicht('lach');
   if (ok) goed(); else { fout(); if (INAPP) meld({t:'straf'}); else { rest = Math.max(1, rest - 5); toonTijd(); } }
-  zeg((ok ? '' : 'Te laat: 5 seconden straf. ') + (TEKST[fase] || ''));
+  zeg((ok ? '' : 'Te laat: 5 seconden straf. ') + opdrachtZin());
   teken();
 }
 
@@ -455,6 +466,7 @@ if (INAPP){
     const m = e.data || {};
     if (m.t === 'start'){
       clearTimeout(eindTimer); clearInterval(ctijd); level = 1;
+      helper = m.helper || ''; heeft = {};
       start();
       rest = m.rest; max = Math.max(60, rest); toonTijd();
     }
@@ -463,6 +475,8 @@ if (INAPP){
       if (rest <= 0 && fase !== 'wacht') verloren();
       else if (!chaos && fase !== 'wacht' && rest < max * .25) gezicht('huil');
     }
+    if (m.t === 'geef'){ heeft[m.wat] = true; goed(); if (!chaos) zeg(opdrachtZin()); }
+    if (m.t === 'solo'){ helper = ''; if (!chaos) zeg(opdrachtZin()); }
     if (m.t === 'effect') startChaos({talkpoeder:'talk', plas:'plas', beweeg:'trap'}[m.e]);
     if (m.t === 'stop'){ clearInterval(ctijd); chaos = null; drag = null; fase = 'wacht'; svg.classList.remove('wild'); $('hud').classList.remove('alarm'); $('fx').innerHTML = ''; }
   });

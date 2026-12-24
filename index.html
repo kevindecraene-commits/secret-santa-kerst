@@ -57,6 +57,7 @@
   <div class="card" style="font-size:17px;line-height:1.5">
     <p style="margin-top:0"><b>Wat is de bedoeling?</b><br>Je staat achter de toonbank. Maak minstens <b>5 goede broodjes</b>.</p>
     <p>1. Lees de bestelling.<br>2. Tik de ingrediënten aan in <b>exact die volgorde</b>, van onder naar boven.<br>3. Klaar? Tik op <b>Broodje klaar</b>. Meteen komt de volgende bestelling.</p>
+    <p id="uitleg-helper"></p>
     <p style="margin-bottom:0">Een fout broodje telt niet mee. De tijd start pas als je op de knop hieronder tikt.</p>
   </div>
   <button class="gold" onclick="broodjeBeginnen()">Start de opdracht</button>
@@ -231,6 +232,14 @@ function onRegie(m){
   switch (m.t){
     case 'start':    start(m); break;
     case 'loting':   loting(m); break;
+    case 'geef':     naarPamper({t:'geef', wat: m.wat}); break;
+    case 'regels':
+      $('lg').value = m.regels; $('lnote').textContent = (helpt || 'Je helper') + ' stuurde de 3 regels!';
+      break;
+    case 'solo':
+      helpt = ''; $('helper').style.display = 'none'; naarPamper({t:'solo'});
+      if (order.length) renderBroodje();
+      break;
     case 'zoek-ok':  zoekStatus[m.naam] = true;  renderZoek(); break;
     case 'zoek-nok': zoekStatus[m.naam] = false; renderZoek(); break;
     case 'tick':     rest = m.rest; renderPamper(); break;
@@ -259,7 +268,10 @@ function loting(m){
   }, 4000));
   lotTimers.push(setTimeout(middenWeg, 6800));
 }
+let helpt = '';
 function start(m){
+  helpt = m.helper || '';
+  $('uitleg-helper').innerHTML = helpt ? '🤝 <b>' + esc(helpt) + '</b> ziet de bestelling op zijn telefoon. Jij niet: vraag het!' : '';
   switch (m.o){
     case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
     case 'zoek':
@@ -271,7 +283,7 @@ function start(m){
       bekkenFotos = 0; updateBteller();
       show('bekken'); bekkenCamAan();
       break;
-    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; show('pamper'); naarPamper({t:'start', rest}); break;
+    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; show('pamper'); naarPamper({t:'start', rest, helper: helpt}); break;
     case 'lied': show('lied'); break;
     case 'opdracht':
       opdrachtTekst = m.tekst || '';
@@ -390,7 +402,7 @@ function pick(i){
   } else {
     const verwacht = order[sel.length];
     if (i !== verwacht){
-      $('res').textContent = 'Niet de juiste volgorde. De volgende laag is: ' + (verwacht || 'klaar, sluit af met de bovenhelft');
+      $('res').textContent = !verwacht ? 'Alles ligt erop: tik op Broodje klaar.' : helpt ? 'Niet juist! Vraag ' + helpt + ' wat de volgende laag is.' : 'Niet de juiste volgorde. De volgende laag is: ' + verwacht;
       send({t:'broodje-actie', actie:'fout', ingredient:i, verwacht: verwacht || 'afsluiten', lijst:[...sel]});
       return;
     }
@@ -404,7 +416,8 @@ function renderBroodje(){
   $('bestelling').innerHTML = order.map((ing, n) => {
     const kleur = n < sel.length ? '#1f6b3a' : n === sel.length ? '#b3262e' : '#7a6f66';
     const merk = n < sel.length ? ' ✓' : n === sel.length ? ' ← volgende' : '';
-    return `<div style="color:${kleur};font-weight:${n <= sel.length ? 700 : 400}">${n+1}. ${esc(ing)}${merk}</div>`;
+    const naamLaag = helpt && n >= sel.length ? '❓ vraag het aan ' + esc(helpt) : esc(ing);
+    return `<div style="color:${kleur};font-weight:${n <= sel.length ? 700 : 400}">${n+1}. ${naamLaag}${merk}</div>`;
   }).join('') + `<div style="color:#7a6f66">${order.length+1}. bovenhelft (knop "Broodje klaar")</div>`;
   $('ingr').innerHTML = INGR.map(i => `<button class="chip ${sel.includes(i)?'on':''}" onclick="pick('${i}')"><svg viewBox="36 -3 228 30" width="56" height="15" style="vertical-align:middle">${laagSVG(i,0)}</svg> ${esc(i)}</button>`).join('');
   $('broodje-svg').innerHTML = broodjeSVG(sel);

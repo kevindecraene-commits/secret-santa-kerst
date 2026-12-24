@@ -66,6 +66,7 @@
         <div style="font-weight:700">Ingecheckt: <span id="checkin-aantal">0</span></div>
         <div id="checkin-namen" style="margin:6px 0"></div>
         <div id="helper-nu" style="font-size:20px;font-weight:800;color:#1f6b3a"></div>
+        <button data-act="solo" title="Als de telefoon van de helper hapert">Kelly speelt zonder helper</button>
         <div class="lab" id="url-checkin" style="word-break:break-all;margin-top:6px"></div>
       </div>
     </div>
@@ -255,8 +256,20 @@ function save(){
 function send(o, kanaal){
   o.van = 'regie';
   o.ts = Date.now();
+  if (o.t === 'start' && kanaal === 'kelly') o.helper = S.helper || '';
   DB.ref(kanaal === 'gast' ? TOPIC_GAST : TOPIC_KELLY).push(o).catch(() => log('Verzenden mislukt'));
+  if (o.t === 'start' && kanaal === 'kelly' && S.helper){
+    S.taak = {t:'taak', aan: S.helper, taak: o.o, items: o.items || [], tekst: o.tekst || ''};
+    S.help = null;
+    send(Object.assign({}, S.taak), 'gast');
+  }
 }
+function naarHelper(info){
+  if (!S.taak) return;
+  if (info.soort === 'bestelling' || info.soort === 'lagen') S.help = Object.assign({}, S.help || {}, info);
+  send(Object.assign({t:'help', aan: S.taak.aan}, info), 'gast');
+}
+function helperWeg(){ if (S.taak) send({t:'taak-weg'}, 'gast'); S.taak = null; S.help = null; }
 function luister(pad, kanaal){
   DB.ref(pad).orderByChild('ts').startAt(START).on('child_added', snap => {
     const m = snap.val();
@@ -294,9 +307,11 @@ function handleKelly(m){
       startSpel('broodje'); renderSpelTimers();
       return commit('Kelly heeft de uitleg gelezen: broodjesrush loopt');
     case 'broodje-bestelling':
+      naarHelper({soort:'bestelling', volgorde: m.volgorde || [], n: 0, klaar: S.bro.klaar || 0});
       S.bro.order = m.bestelling; S.bro.volgorde = m.volgorde || []; S.bro.live = []; S.bro.fouten = 0;
       return commit('Kelly krijgt bestelling (vaste volgorde): ' + m.bestelling);
     case 'broodje-actie':
+      if (m.actie !== 'fout') naarHelper({soort:'lagen', n: (m.lijst || []).length});
       if (m.actie === 'fout'){
         S.bro.fouten = (S.bro.fouten || 0) + 1;
         return commit('Kelly tikte ' + m.ingredient + ', maar de volgende laag is ' + m.verwacht);
@@ -329,7 +344,17 @@ function handleKelly(m){
 
 function handleGast(m){
   switch (m.t){
+    case 'geef':
+      if (m.naam !== S.helper) return;
+      send({t:'geef', wat: m.wat}, 'kelly'); return commit(m.naam + ' geeft Kelly: ' + m.wat);
+    case 'hlied':
+      if (m.naam !== S.helper) return;
+      send({t:'regels', regels: m.regels}, 'kelly'); return commit(m.naam + ' stuurde 3 liedregels naar Kelly');
     case 'join':
+      if (S.taak && S.taak.aan === m.naam){   // helper herlaadde zijn pagina
+        send(Object.assign({}, S.taak), 'gast');
+        if (S.help) send(Object.assign({t:'help', aan: m.naam}, S.help, {soort:'bestelling'}), 'gast');
+      }
       if (m.naam && !S.gasten.includes(m.naam)){ S.gasten.push(m.naam); return commit('Gast gemeld: ' + m.naam); }
       return;
     case 'stem':
@@ -372,6 +397,19 @@ function handleFoto(m, kanaal){
     }
     return;
   }
+  // foto van de helper voor de lopende opdracht
+  if (m.taak){
+    const wie = m.naam || 'helper';
+    if (m.taak === 'bekken'){
+      const row = {id: uid(), naam: wie, filter: 'eigen foto', votes: {}, url: m.url};
+      S.bekken.push(row);
+      send({t:'bekken-stem', id: row.id, naam: wie, filter: row.filter, url: row.url}, 'gast');
+      return commit('Gekke bek van helper ' + wie);
+    }
+    S.fotos.unshift({id: uid(), type: m.taak, label: m.item || '', naam: wie, url: m.url, status: null});
+    S.fotos = S.fotos.slice(0, 60);
+    return commit('Foto van helper ' + wie + ': ' + m.item);
+  }
   // foto van een gast als antwoord
   const naam = m.naam || 'onbekend', id = m.id || '';
   const op = S.opdrachten.find(o => String(o.id) === String(id));
@@ -403,7 +441,7 @@ function scores(){
   const L = S.lied;
   const l = Number(L.titel) + Number(L.refrein) + Number(L.coupletten) + (publiekOk() ? 5 : 0);
   const o = S.antwoorden.reduce((a, x) => a + Number(x.punten || 0), 0);
-  const op = S.fotos.filter(f => f.type === 'opdracht' && f.status === true).length * 10;
+  const op = new Set(S.fotos.filter(f => f.type === 'opdracht' && f.status === true).map(f => f.label)).size * 10;
   return {b, z, k, p, l, o, op, t: b + z + k + p + l + o + op};
 }
 function scale(max, current, attrs){
@@ -605,7 +643,10 @@ function render(){
   $('pts-z').textContent = s.z + ' pt';
   $('pts-op').textContent = s.op + ' pt';
   const ops = S.fotos.filter(f => f.type === 'opdracht');
-  $('op-lijst').innerHTML = ops.length ? ops.map(f => (f.status === true ? '✅ ' : f.status === false ? '❌ ' : '• ') + esc(f.label)).join('<br>') : 'Nog geen fotoopdrachten.';
+  $('op-lijst').innerHTML = ops.length ? ops.map(f => `<div class="row"><img src="${esc(f.url)}" alt="" style="width:110px;border-radius:8px">
+    <span class="name">${esc(f.label)}<br><span class="lab">van ${esc(f.naam || 'Kelly')}</span></span>
+    <button class="${f.status === true ? 'ok' : ''}" data-act="foto-ok" data-id="${f.id}">OK</button>
+    <button class="${f.status === false ? 'no' : ''}" data-act="foto-nok" data-id="${f.id}">Niet ok</button></div>`).join('') : 'Nog geen fotoopdrachten.';
   $('pts-k').textContent = s.k + ' pt';
   $('pts-p').textContent = s.p + ' pt';
   $('pts-l').textContent = s.l + ' pt';
@@ -652,7 +693,7 @@ function loot(a){
   const winnaar = pot[Math.floor(Math.random() * pot.length)];
   const bericht = {t:'loting', namen: S.gasten.slice(), winnaar, opdracht: LOT_NAAM[a]};
   send(Object.assign({}, bericht), 'kelly'); send(Object.assign({}, bericht), 'gast');
-  S.helper = ''; lotingBezig = true; const nr = ++lotingNr;
+  helperWeg(); S.helper = ''; lotingBezig = true; const nr = ++lotingNr;
   commit('Loting voor ' + LOT_NAAM[a] + '…');
   setTimeout(() => {
     if (nr !== lotingNr) return;
@@ -763,7 +804,8 @@ document.addEventListener('click', e => {
     if (!lotingBezig) loot(a);
     return;
   }
-  if (a === 'stop-kelly' || a === 'reset'){ lotingNr++; lotingBezig = false; S.helper = ''; }
+  if (a === 'stop-kelly' || a === 'reset' || a === 'solo'){ lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; }
+  if (a === 'solo'){ send({t:'solo'}, 'kelly'); return commit('Kelly speelt verder zonder helper'); }
 
   switch (a) {
     case 'start-broodje':
