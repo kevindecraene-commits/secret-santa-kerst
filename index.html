@@ -91,20 +91,17 @@
   <p class="center muted" id="znote"></p>
 </div>
 
-<!-- 3. Gekke bekken (camera) -->
+<!-- 3. Fles en pan -->
 <div class="view" id="v-bekken">
-  <h1>3. Gekke bekken</h1>
-  <p class="muted">Kies een filter en trek een gek bekje. Kevin geeft je punten.</p>
-  <div class="stage">
-    <video id="bekvid" playsinline muted style="display:none"></video>
-    <canvas id="bekcanvas" style="width:100%;display:block;border-radius:12px;background:#000"></canvas>
+  <h1>3. Fles &amp; pan</h1>
+  <div class="card">
+    <p style="margin:4px 0"><b>Jij</b> krijgt een lege plastic fles, <b id="fp-helper">je helper</b> een deksel of vergiet.</p>
+    <p style="margin:4px 0">Allebei een blinddoek om. Tik je helper met de fles, maar niet op het hoofd. Die probeert je af te weren.</p>
+    <p style="margin:4px 0">Een tik op de pan telt niet. Kevin telt: <b>minimaal 5 keer raak!</b></p>
   </div>
-  <div class="card" id="filters"></div>
-  <button class="gold" onclick="bekkenCamAan()">Camera aan</button>
-  <button class="gold" onclick="stuurFoto('bekken', curFilter)">Stuur foto naar Kevin</button>
-  <p class="center muted" id="bnote"></p>
-  <p class="center" id="bteller">Foto's: 0 (minimaal 10)</p>
-  <button class="gold" id="bklaar" disabled onclick="klaarBekken()">Klaar met gekke bekken</button>
+  <div class="big" id="fp-teller">0 / 5</div>
+  <p class="center" id="fp-note" style="font-size:22px;font-weight:700"></p>
+  <div class="center"><button class="gold" id="fp-muziek" onclick="muziek()">🎵 Muziek aan</button></div>
 </div>
 
 <!-- 4. Pamper-paniek -->
@@ -160,18 +157,6 @@ const TOPIC = 'kelly';   // zelfde als TOPIC_KELLY in regie.html
 
 
 const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
-const FILTERS = {
-  geen: 'none',
-  zwartwit: 'grayscale(1) contrast(1.2)',
-  sepia: 'sepia(1)',
-  negatief: 'invert(1)',
-  groen: 'hue-rotate(90deg) saturate(2)',
-  knal: 'saturate(3) contrast(1.4)',
-  zacht: 'blur(2px) brightness(1.1)',
-  ziek: 'sepia(0.6) hue-rotate(-40deg) saturate(0.6) brightness(1.1)',
-  oud: 'grayscale(0.5) sepia(0.8) contrast(1.3)'
-};
-
 let stream = null;
 let rest = 60;
 let pamperDone = false;
@@ -180,21 +165,6 @@ let sel = [];
 let zoekItems = [];
 let zoekStatus = {};
 let curZoek = null;
-let curFilter = 'geen';
-let curOverlay = 'geen';
-const OVERLAYS = ['geen','bril','zonnebril','snor','wenkbrauwen','clown','varkensneus','piraat','tong','katoren','konijnoren','hoed','kroon'];
-let bekkenFotos = 0;
-
-function updateBteller(){
-  $('bteller').textContent = "Foto's: " + bekkenFotos + ' (minimaal 10)';
-  $('bklaar').disabled = bekkenFotos < 10;
-}
-function klaarBekken(){
-  send({t:'bekken-klaar', aantal: bekkenFotos});
-  $('bnote').textContent = 'Klaar! Kevin telt de stemmen.';
-  $('bklaar').disabled = true;
-}
-
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -210,7 +180,8 @@ let broodjesKlaar = 0;
 function show(id){
   huidigScherm = id;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
-  if (id !== 'zoek' && id !== 'bekken' && id !== 'opdracht') camOff();
+  if (id !== 'zoek' && id !== 'opdracht') camOff();
+  if (id !== 'bekken') muziekUit();
 }
 
 async function camOn(vid, facing){
@@ -232,6 +203,7 @@ function onRegie(m){
   switch (m.t){
     case 'start':    start(m); break;
     case 'loting':   loting(m); break;
+    case 'raak':     toonRaak(m.n); break;
     case 'geef':     naarPamper({t:'geef', wat: m.wat}); break;
     case 'regels':
       $('lg').value = m.regels; $('lnote').textContent = (helpt || 'Je helper') + ' stuurde de 3 regels!';
@@ -279,9 +251,7 @@ function start(m){
       renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
       break;
     case 'bekken':
-      renderFilters(); applyFilter();
-      bekkenFotos = 0; updateBteller();
-      show('bekken'); bekkenCamAan();
+      toonRaak(0); $('fp-helper').textContent = helpt || 'je helper'; show('bekken');
       break;
     case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; show('pamper'); naarPamper({t:'start', rest, helper: helpt}); break;
     case 'lied': ['lt','lr','lg'].forEach(id => $(id).value = ''); $('lnote').textContent = ''; show('lied'); break;
@@ -471,170 +441,35 @@ function toon(i){
   }, 1000);
 }
 
-/* ===== 3. Gekke bekken ===== */
-function renderFilters(){
-  const knop = (k, cur, fn) => `<button class="chip ${cur === k ? 'on' : ''}" onclick="${fn}('${k}')">${k}</button>`;
-  $('filters').innerHTML = '<div class="lab">Kleur:</div>' + Object.keys(FILTERS).map(k => knop(k, curFilter, 'pickFilter')).join('')
-    + '<div class="lab" style="margin-top:8px">Op het gezicht (volgt je hoofd):</div>' + OVERLAYS.map(k => knop(k, curOverlay, 'pickOverlay')).join('');
+/* ===== 3. Fles en pan ===== */
+function toonRaak(n){
+  $('fp-teller').textContent = n + ' / 5';
+  $('fp-note').textContent = n >= 5 ? '🎉 Gehaald!' : '';
+  if (n >= 5) muziekUit();
 }
-function pickOverlay(k){ curOverlay = k; renderFilters(); }
-function applyFilter(){
-  $('bekvid').style.filter = FILTERS[curFilter] || 'none';
+// eigen vrolijk deuntje, gemaakt met de browser zelf
+let audio = null, muziekTimer = null;
+function muziekUit(){
+  clearInterval(muziekTimer); muziekTimer = null;
+  if ($('fp-muziek')) $('fp-muziek').textContent = '🎵 Muziek aan';
 }
-function pickFilter(k){
-  curFilter = k;
-  applyFilter();
-  renderFilters();
-}
-function bekkenCamAan(){
-  $('bnote').textContent = 'Camera wordt aangezet…';
-  camOn($('bekvid'), 'user').then(async () => {
-    if (!stream) { $('bnote').textContent = ''; return; }
-    $('bnote').textContent = 'Camera staat aan. Gezicht wordt gevolgd…';
-    await laadGezicht();
-    bekLus();
-    $('bnote').textContent = faceLM
-      ? 'Camera staat aan. Kies een filter en trek een gek bekje.'
-      : 'Camera staat aan. Gezichtsvolging is niet beschikbaar; kleurfilters werken wel.';
-  });
-}
-
-/* ===== Gezichtsvolging (MediaPipe Face Landmarker) ===== */
-let faceLM = null, faceLaden = false, bekRAF = null;
-async function laadGezicht(){
-  if (faceLM || faceLaden) return;
-  faceLaden = true;
-  try {
-    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const fs = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    faceLM = await vision.FaceLandmarker.createFromOptions(fs, {
-      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
-      runningMode: 'VIDEO', numFaces: 1
-    });
-  } catch (e) { faceLM = null; }
-  faceLaden = false;
-}
-function bekLus(){
-  cancelAnimationFrame(bekRAF);
-  const vid = $('bekvid'), cv = $('bekcanvas'), ctx = cv.getContext('2d');
-  const frame = () => {
-    if (huidigScherm !== 'bekken' || !stream) return;   // stopt vanzelf als de camera weg is
-    if (vid.videoWidth && vid.readyState >= 2){
-      if (cv.width !== vid.videoWidth){ cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
-      const w = cv.width, h = cv.height;
-      ctx.save();
-      ctx.filter = FILTERS[curFilter] || 'none';
-      ctx.translate(w, 0); ctx.scale(-1, 1);      // spiegelbeeld, zoals een selfie
-      ctx.drawImage(vid, 0, 0, w, h);
-      ctx.restore();
-      ctx.filter = 'none';
-      if (faceLM && curOverlay !== 'geen'){
-        const res = faceLM.detectForVideo(vid, performance.now());
-        if (res.faceLandmarks && res.faceLandmarks[0]) tekenGezichtsfilter(ctx, res.faceLandmarks[0], w, h, curOverlay);
-      }
-    }
-    bekRAF = requestAnimationFrame(frame);
+function muziek(){
+  if (muziekTimer) return muziekUit();
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch(e){ return; }
+  const noten = [523, 659, 784, 659, 587, 698, 880, 698];
+  let i = 0;
+  const speel = (freq, duur, vorm, sterkte) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = vorm; o.frequency.value = freq;
+    g.gain.setValueAtTime(sterkte, t); g.gain.exponentialRampToValueAtTime(0.001, t + duur);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + duur);
   };
-  bekRAF = requestAnimationFrame(frame);
-}
-function tekenGezichtsfilter(ctx, lm, w, h, naam){
-  const P = i => ({x: (1 - lm[i].x) * w, y: lm[i].y * h});   // gespiegeld
-  const oogL = {x: (P(33).x + P(133).x) / 2, y: (P(33).y + P(133).y) / 2};
-  const oogR = {x: (P(263).x + P(362).x) / 2, y: (P(263).y + P(362).y) / 2};
-  const u = Math.hypot(oogR.x - oogL.x, oogR.y - oogL.y);   // maat = afstand tussen de ogen
-  const hoek = Math.atan2(oogR.y - oogL.y, oogR.x - oogL.x);
-  ctx.save();
-  ctx.translate((oogL.x + oogR.x) / 2, (oogL.y + oogR.y) / 2);
-  ctx.rotate(hoek);
-  ctx.lineCap = 'round';
-  if (naam === 'bril' || naam === 'zonnebril'){
-    const donker = naam === 'zonnebril';
-    ctx.lineWidth = u * 0.07; ctx.strokeStyle = '#222';
-    ctx.fillStyle = donker ? 'rgba(20,20,20,0.85)' : 'rgba(255,255,255,0.08)';
-    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u / 2, 0, u * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
-    ctx.beginPath(); ctx.moveTo(-u * 0.2, -u * 0.04); ctx.lineTo(u * 0.2, -u * 0.04); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-u * 0.8, 0); ctx.lineTo(-u * 1.1, -u * 0.05); ctx.moveTo(u * 0.8, 0); ctx.lineTo(u * 1.1, -u * 0.05); ctx.stroke();
-  }
-  if (naam === 'snor'){
-    ctx.fillStyle = '#5a3a1e';
-    ctx.beginPath();
-    ctx.moveTo(-u * 0.6, u * 0.8);
-    ctx.quadraticCurveTo(-u * 0.3, u * 0.55, 0, u * 0.75);
-    ctx.quadraticCurveTo(u * 0.3, u * 0.55, u * 0.6, u * 0.8);
-    ctx.quadraticCurveTo(u * 0.3, u * 1.0, 0, u * 0.9);
-    ctx.quadraticCurveTo(-u * 0.3, u * 1.0, -u * 0.6, u * 0.8);
-    ctx.fill();
-  }
-  if (naam === 'clown'){
-    ctx.fillStyle = 'rgba(255,90,120,0.5)';
-    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u * 0.6, u * 0.95, u * 0.2, 0, Math.PI * 2); ctx.fill(); });
-    ctx.fillStyle = '#e63946';
-    ctx.beginPath(); ctx.arc(0, u * 0.7, u * 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath(); ctx.arc(-u * 0.06, u * 0.64, u * 0.05, 0, Math.PI * 2); ctx.fill();
-  }
-  if (naam === 'hoed'){
-    ctx.fillStyle = '#222';
-    ctx.fillRect(-u * 0.55, -u * 2.0, u * 1.1, u * 1.05);            // kroon van de hoed
-    ctx.fillRect(-u * 0.95, -u * 0.98, u * 1.9, u * 0.14);           // rand
-    ctx.fillStyle = '#b3262e';
-    ctx.fillRect(-u * 0.55, -u * 1.02, u * 1.1, u * 0.12);           // lint
-  }
-  if (naam === 'kroon'){
-    ctx.fillStyle = '#f4b400'; ctx.strokeStyle = '#b07d00'; ctx.lineWidth = u * 0.03;
-    ctx.beginPath();
-    ctx.moveTo(-u * 0.7, -u * 0.8);
-    ctx.lineTo(-u * 0.7, -u * 1.4);
-    ctx.lineTo(-u * 0.35, -u * 1.05);
-    ctx.lineTo(0, -u * 1.55);
-    ctx.lineTo(u * 0.35, -u * 1.05);
-    ctx.lineTo(u * 0.7, -u * 1.4);
-    ctx.lineTo(u * 0.7, -u * 0.8);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e63946';
-    [[-0.7,-1.4],[0,-1.55],[0.7,-1.4]].forEach(([x,y]) => { ctx.beginPath(); ctx.arc(u*x, u*y, u*0.06, 0, Math.PI*2); ctx.fill(); });
-  }
-  if (naam === 'wenkbrauwen'){
-    ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = u * 0.13;
-    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u / 2, -u * 0.5, u * 0.42, Math.PI + 0.5, 2 * Math.PI - 0.5); ctx.stroke(); });
-  }
-  if (naam === 'varkensneus'){
-    ctx.fillStyle = '#f4a6b0';
-    ctx.beginPath(); ctx.ellipse(0, u * 0.7, u * 0.32, u * 0.23, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#a0556a';
-    [-1, 1].forEach(z => { ctx.beginPath(); ctx.arc(z * u * 0.12, u * 0.7, u * 0.04, 0, Math.PI * 2); ctx.fill(); });
-  }
-  if (naam === 'piraat'){
-    ctx.fillStyle = '#111';
-    ctx.beginPath(); ctx.arc(-u / 2, 0, u * 0.34, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = u * 0.07;
-    ctx.beginPath(); ctx.moveTo(-u * 0.85, -u * 0.2); ctx.lineTo(u * 0.95, -u * 0.95); ctx.stroke();
-  }
-  if (naam === 'tong'){
-    ctx.fillStyle = '#ff6b8a';
-    ctx.beginPath(); ctx.ellipse(0, u * 1.3, u * 0.25, u * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#c93d5f'; ctx.lineWidth = u * 0.025;
-    ctx.beginPath(); ctx.moveTo(0, u * 1.1); ctx.lineTo(0, u * 1.5); ctx.stroke();
-  }
-  if (naam === 'katoren'){
-    [-1, 1].forEach(z => {
-      const cx = z * u * 0.75;
-      ctx.fillStyle = '#2b2b2b';
-      ctx.beginPath(); ctx.moveTo(cx - u * 0.35, -u * 0.8); ctx.lineTo(cx, -u * 1.85); ctx.lineTo(cx + u * 0.35, -u * 0.8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffb3c1';
-      ctx.beginPath(); ctx.moveTo(cx - u * 0.18, -u * 0.9); ctx.lineTo(cx, -u * 1.5); ctx.lineTo(cx + u * 0.18, -u * 0.9); ctx.closePath(); ctx.fill();
-    });
-  }
-  if (naam === 'konijnoren'){
-    [-1, 1].forEach(z => {
-      const cx = z * u * 0.45;
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#cfcfcf'; ctx.lineWidth = u * 0.02;
-      ctx.beginPath(); ctx.ellipse(cx, -u * 1.5, u * 0.25, u * 0.8, z * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffb3c1';
-      ctx.beginPath(); ctx.ellipse(cx, -u * 1.5, u * 0.13, u * 0.6, z * 0.12, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-  ctx.restore();
+  muziekTimer = setInterval(() => {
+    speel(noten[i % noten.length], 0.18, 'square', 0.12);
+    if (i % 2 === 0) speel(130, 0.2, 'triangle', 0.35);
+    i++;
+  }, 220);
+  $('fp-muziek').textContent = '🔇 Muziek uit';
 }
 
 /* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
@@ -654,27 +489,19 @@ function opdrachtFoto(){
 }
 function stuurFoto(type, label){
   if (type === 'zoek' && !label){ $('znote').textContent = 'Kies eerst een voorwerp met "Ik toon het".'; return; }
-  const vid = type === 'zoek' ? $('zoekvid') : type === 'opdracht' ? $('opvid') : $('bekvid');
-  const noteEl = type === 'zoek' ? $('znote') : type === 'opdracht' ? $('onote') : $('bnote');
+  const vid = type === 'zoek' ? $('zoekvid') : $('opvid');
+  const noteEl = type === 'zoek' ? $('znote') : $('onote');
   if (!vid.videoWidth){ noteEl.textContent = 'Camera is nog niet klaar.'; return; }
   const c = document.createElement('canvas');
   const schaal = Math.min(1, 640 / vid.videoWidth);
   c.width = Math.round(vid.videoWidth * schaal); c.height = Math.round(vid.videoHeight * schaal);
   const ctx = c.getContext('2d');
-  if (type === 'bekken' && $('bekcanvas').width){
-    ctx.drawImage($('bekcanvas'), 0, 0, c.width, c.height);   // al gespiegeld, met kleur- en gezichtsfilter
-  } else {
-    if (type === 'bekken'){ ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-    ctx.filter = (type === 'bekken' && FILTERS[label]) ? FILTERS[label] : 'none';
-    ctx.drawImage(vid, 0, 0, c.width, c.height);
-    ctx.filter = 'none';
-  }
+  ctx.drawImage(vid, 0, 0, c.width, c.height);
   noteEl.textContent = 'Foto wordt verstuurd…';
   try {
     const data = c.toDataURL('image/jpeg', 0.6);
     send({t:'foto', type, label: label || 'geen', url: data});
     noteEl.textContent = 'Verstuurd! Kevin kijkt ernaar.';
-    if (type === 'bekken'){ bekkenFotos++; updateBteller(); }
   } catch(e){
     noteEl.textContent = 'Versturen mislukt, probeer opnieuw.';
   }

@@ -61,14 +61,6 @@
       <p class="muted" id="antwoord-note"></p>
     </div>
 
-    <div id="bekken-kaart" class="card hide">
-      <div class="muted">Gekke bekken: geef een score van 0 tot 10</div>
-      <div style="font-size:20px;font-weight:700;margin:6px 0" id="bekken-naam"></div>
-      <img id="bekken-foto" alt="" style="width:100%;border-radius:12px;margin:6px 0;display:none">
-      <div class="scale" id="bekken-scale"></div>
-      <p class="done" id="bekken-done"></p>
-    </div>
-
     <div id="lied-kaart" class="card hide">
       <div class="muted">Lied van Kelly. Vind je dat het geslaagd is?</div>
       <div class="tekst" id="lied-tekst"></div>
@@ -136,7 +128,7 @@ function toonGast(){
 }
 
 function laatZien(id){
-  ['opdracht-kaart','bekken-kaart','lied-kaart','wacht'].forEach(k => $(k).classList.toggle('hide', k !== id));
+  ['opdracht-kaart','lied-kaart','wacht'].forEach(k => $(k).classList.toggle('hide', k !== id));
 }
 
 /* ===== Berichten van Kevin ===== */
@@ -187,7 +179,7 @@ function toonTaak(m){
   let h = '';
   if (m.taak === 'broodje') h = uitleg('Alleen jij ziet de bestelling. Roep de lagen één voor één door naar Kelly, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
   if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span>${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</div>`).join('');
-  if (m.taak === 'bekken') h = uitleg('Doe mee: trek zelf ook een gek bekje!') + knop('📷 Mijn gekke bek', "helperFoto('bekken')");
+  if (m.taak === 'bekken') h = uitleg('Fles en pan! Jij krijgt het deksel of vergiet. Blinddoek om en weer de fles van Kelly af. Raakt ze jou 5 keer, dan haalt ze de opdracht.') + '<div class="big" id="h-raak">0 / 5</div>';
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
   if (m.taak === 'lied') h = uitleg('Kelly schrijft de titel en het refrein. Jij schrijft de 3 regels.') + '<textarea id="h-regels" rows="3" placeholder="3 regels"></textarea>' + knop('Stuur naar Kelly', 'stuurRegels()');
   if (m.taak === 'opdracht') h = uitleg('Opdracht: ' + esc(m.tekst)) + knop('📷 Neem de foto', "helperFoto('opdracht')");
@@ -207,7 +199,7 @@ function helperFoto(taak, i){
   const item = taak === 'zoek' ? helperTaak.items[i] : (taak === 'opdracht' ? helperTaak.tekst : '');
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*';
-  input.capture = taak === 'bekken' ? 'user' : 'environment';
+  input.capture = 'environment';
   input.onchange = async () => {
     const f = input.files[0]; if (!f) return;
     $('helper-note').textContent = 'Foto wordt verstuurd…';
@@ -217,7 +209,7 @@ function helperFoto(taak, i){
   input.click();
 }
 function onRegie(m){
-  if (m.t === 'bekken-stem' && m.naam === naam) return;
+  if (m.t === 'raak'){ if ($('h-raak')) $('h-raak').textContent = m.n + ' / 5'; return; }
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }
   if (m.t === 'help'){
     if (m.aan !== naam || !helperTaak) return;
@@ -235,9 +227,6 @@ function onRegie(m){
     case 'opdracht':
       if (m.aan !== naam) return;
       startOpdracht(m);
-      break;
-    case 'bekken-stem':
-      startBekken(m);
       break;
     case 'lied-stem':
       startLied(m);
@@ -315,27 +304,6 @@ function fotoAntwoord(){
     }
   };
   input.click();
-}
-
-/* ===== Gekke bekken stemmen ===== */
-function startBekken(m){
-  $('bekken-naam').textContent = m.naam + (m.filter && m.filter !== 'geen' ? ' · ' + m.filter : '');
-  $('bekken-done').textContent = '';
-  const foto = $('bekken-foto');
-  if (m.url){ foto.src = m.url; foto.style.display = 'block'; } else { foto.removeAttribute('src'); foto.style.display = 'none'; }
-  const sc = $('bekken-scale');
-  sc.innerHTML = '';
-  for (let v = 0; v <= 10; v++){
-    const b = document.createElement('button');
-    b.textContent = v;
-    b.onclick = () => {
-      send({t:'stem', ref: 'bekken:' + m.id, v});
-      [...sc.children].forEach(x => x.classList.toggle('on', x === b));
-      $('bekken-done').textContent = 'Stem verstuurd: ' + v + '. Je mag veranderen.';
-    };
-    sc.appendChild(b);
-  }
-  laatZien('bekken-kaart');
 }
 
 /* ===== Lied beoordelen ===== */
