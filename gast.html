@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:30</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -310,6 +310,7 @@ function onRegie(m){
   if (m.t === 'zoek-ideeen-klaar') return ideeenStop();
   if (m.t === 'stop' || m.t === 'loting') ideeenStop();
   if (m.t === 'loting' || m.t === 'stop' || m.t === 'taak-weg') sluitCam();
+  if (m.t === 'stop'){ $('voorstel-kaart').classList.add('hide'); $('wacht').classList.remove('hide'); }
   if (m.t === 'zoek-status'){
     if (m.wie !== naam) return;
     zoekMerk(m.naam, m.ok);

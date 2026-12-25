@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:30</div>
 <div id="midden"></div>
 <div id="helper"></div>
 
@@ -232,7 +232,7 @@ function onRegie(m){
     case 'tick':     rest = m.rest; renderPamper(); break;
     // (de klok loopt ook lokaal, zie hieronder)
     case 'effect':   naarPamper({t:'effect', e: m.e}); break;
-    case 'stop':     stopLoting(); naarPamper({t:'stop'}); show('wacht'); break;
+    case 'stop':     stopLoting(); naarPamper({t:'stop'}); if (huidigScherm !== 'welkom') show('wacht'); break;
   }
 }
 

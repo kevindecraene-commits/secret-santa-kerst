@@ -51,7 +51,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:30</div>
 <header>
   <h1>Regie · Secret Santa</h1>
   <div id="status" class="lab" style="background:#fff;color:#7a6f66;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600">● Kelly: wachten op verbinding</div>
@@ -836,7 +836,8 @@ function sluitSpel(g){
   if (g === 'zoek') stopIdeeen();
   if (g === 'pamper') stopTimer();
   stopSpel(g);
-  if (S.actief === g){   // alleen het spel dat nu loopt van het scherm halen
+  // schermen bij Kelly en de gasten sluiten, behalve als er nu een ánder spel loopt
+  if (!S.actief || S.actief === g || String(kellyScherm).startsWith(g)){
     lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; S.actief = '';
     send({t:'stop'}, 'kelly'); send({t:'stop'}, 'gast');
   }
