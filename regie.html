@@ -51,7 +51,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:38</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:54</div>
 <header>
   <h1>Regie · Secret Santa</h1>
   <div id="status" class="lab" style="background:#fff;color:#7a6f66;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600">● Kelly: wachten op verbinding</div>
@@ -239,7 +239,7 @@ function fresh(){
     spelen: {broodje:{min:2, eind:0}, zoek:{min:3, eind:0}, bekken:{min:3, eind:0}, lied:{min:5, eind:0}},
     bro: {goed: 0, fout: 0, order: '', live: []},
     zoek: [{naam:'kerstbal', ok:null, getoond:false}, {naam:'rode sok', ok:null, getoond:false}, {naam:'iets dat glinstert', ok:null, getoond:false}],
-    raak: 0, af: {}, actief: '',
+    raak: 0, af: {}, actief: '', hregels: '',
     pamper: {klaar: false, rest: 90, trig: []},
     lied: {titel: 0, refrein: 0, coupletten: 0, stemmen: {}},
     tekst: null,
@@ -370,9 +370,9 @@ function handleKelly(m){
       }
       return;
     case 'lied':
-      S.tekst = {titel: m.titel, refrein: m.refrein, regels: m.regels};
+      S.tekst = {titel: m.titel, refrein: m.refrein, regels: m.regels || S.hregels || ''};
       S.lied.stemmen = {};
-      send({t:'lied-stem', titel: m.titel, refrein: m.refrein, regels: m.regels}, 'gast');
+      send(Object.assign({t:'lied-stem'}, S.tekst), 'gast');
       return commit('Lied van Kelly ontvangen: ' + m.titel + ' (gasten mogen stemmen)');
   }
 }
@@ -384,6 +384,11 @@ function handleGast(m){
       send({t:'geef', wat: m.wat}, 'kelly'); return commit(m.naam + ' geeft Kelly: ' + m.wat);
     case 'hlied':
       if (m.naam !== S.helper) return;
+      S.hregels = m.regels;
+      if (S.tekst){   // Kelly had al verstuurd: regels toevoegen en opnieuw laten stemmen
+        S.tekst.regels = m.regels;
+        send(Object.assign({t:'lied-stem'}, S.tekst), 'gast');
+      }
       send({t:'regels', regels: m.regels}, 'kelly'); return commit(m.naam + ' stuurde 3 liedregels naar Kelly');
     case 'join':
       if (S.zoekTot) send({t:'zoek-ideeen', sec: Math.max(1, Math.ceil((S.zoekTot - Date.now()) / 1000))}, 'gast');
@@ -819,7 +824,7 @@ function resetSpel(g){
   if (g === 'zoek'){ stopIdeeen(); S.ideeen = []; S.zoek.forEach(z => { z.ok = null; z.getoond = false; delete z.wie; }); S.voorstellen = []; }
   if (g === 'bekken'){ S.raak = 0; send({t:'raak', n: 0}, 'kelly'); send({t:'raak', n: 0}, 'gast'); }
   if (g === 'pamper'){ stopTimer(); S.pamper = vers.pamper; send({t:'tick', rest: 90}, 'kelly'); }
-  if (g === 'lied'){ S.lied = vers.lied; if (!S.lied.stemmen) S.lied.stemmen = {}; S.tekst = vers.tekst; }
+  if (g === 'lied'){ S.hregels = ''; S.lied = vers.lied; if (!S.lied.stemmen) S.lied.stemmen = {}; S.tekst = vers.tekst; }
   if (g === 'gasten'){ S.opdrachten = []; S.antwoorden = []; }
   delete S.af[g];
   S.fotos = S.fotos.filter(f => f.type !== g);
@@ -1016,7 +1021,7 @@ document.addEventListener('click', e => {
       send({t:'start', o:'opdracht', tekst}, 'kelly');
       return commit('Fotoopdracht gestart bij Kelly: ' + tekst);
     }
-    case 'start-lied': send({t:'start', o:'lied'}, 'kelly'); startSpel('lied'); return commit('Lied-opdracht gestart bij Kelly');
+    case 'start-lied': S.hregels = ''; S.tekst = null; send({t:'start', o:'lied'}, 'kelly'); startSpel('lied'); return commit('Lied-opdracht gestart bij Kelly');
     case 'start-pamper': return startTimer();
 
     case 'zoek-add': {

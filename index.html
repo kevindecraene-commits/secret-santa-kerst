@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:38</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:54</div>
 <div id="midden"></div>
 <div id="helper"></div>
 
@@ -59,6 +59,7 @@
     <p>📷 Vraagt je telefoon om de camera? Tik op <b>Toestaan</b>. Ja, ook met dat kapsel.</p>
     <p>⚖️ Ik ben de jury. Mijn oordeel is eerlijk, onpartijdig en omkoopbaar met dessert.</p>
     <p>Succes. Je gaat het nodig hebben. 😈<br><b>Je lievelingsbroer, Kevin</b></p>
+    <div class="cambox center" style="text-align:center;margin:8px 0"></div>
     <div class="center"><button class="gold" style="font-size:22px;padding:16px 28px" onclick="show('wacht')">Ik durf! 😅</button></div>
   </div>
 </div>
@@ -101,6 +102,7 @@
 <!-- 2. Zoektocht (camera) -->
 <div class="view" id="v-zoek">
   <h1>2. Zoektocht</h1>
+  <div class="cambox center" style="text-align:center;margin:8px 0"></div>
   <p class="muted">Zoek het voorwerp, tik op "📷 Foto" en neem de foto. Ze gaat meteen naar Kevin.</p>
   <div class="card" id="zoeklijst"></div>
   <p class="center muted" id="znote"></p>
@@ -127,6 +129,7 @@
 <!-- 5. Lied -->
 <div class="view" id="v-opdracht">
   <h1>Fotoopdracht</h1>
+  <div class="cambox center" style="text-align:center;margin:8px 0"></div>
   <div class="card center">
     <div class="muted">Opdracht van Kevin:</div>
     <div id="opdracht-tekst" style="font-size:22px;font-weight:700;margin-top:6px"></div>
@@ -137,15 +140,14 @@
 
 <div class="view" id="v-lied">
   <h1>5. Lied schrijven</h1>
-  <p class="muted">Bedenk een titel, een refrein en 3 coupletregels.</p>
+  <p class="muted">Bedenk een titel en een refrein. Je helper schrijft de rest.</p>
   <p style="font-size:18px;font-weight:700">💡 Je mag ChatGPT gebruiken!</p>
   <div class="card">
     <label for="lt">Titel</label>
     <textarea id="lt" rows="1"></textarea>
     <label for="lr">Refrein</label>
     <textarea id="lr" rows="3"></textarea>
-    <label for="lg">3 regels (couplet)</label>
-    <textarea id="lg" rows="3"></textarea>
+    <textarea id="lg" hidden></textarea>
   </div>
   <button class="gold" onclick="verstuurLied()">Verstuur naar Kevin</button>
   <p class="center" id="lnote"></p>
@@ -199,6 +201,25 @@ function show(id){
   if (id !== 'bekken') muziekUit();
 }
 
+/* ===== Camera vooraf toestaan ===== */
+function camBox(html){ document.querySelectorAll('.cambox').forEach(b => { b.innerHTML = html; const k = b.querySelector('button'); if (k) k.onclick = camToestaan; }); }
+const CAM_OK = '<div style="font-weight:700">✅ Camera is toegestaan</div>';
+const CAM_KNOP = '<button class="gold" style="font-size:18px">📷 Camera toestaan</button>';
+async function camToestaan(){
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+    s.getTracks().forEach(t => t.stop());
+    camBox(CAM_OK);
+  } catch(e){
+    const geblokkeerd = e && e.name === 'NotAllowedError';
+    camBox('<div style="background:#b3262e;color:#fff;border-radius:12px;padding:12px;margin:6px 0;line-height:1.5"><b>Camera niet toegestaan.</b><br>'
+      + (geblokkeerd ? '<b>iPhone:</b> menu naast het adres → Website-instellingen → Camera → Sta toe.<br><b>Android:</b> icoontje links van het adres → Toestemmingen → Camera → Toestaan.'
+        : 'Open de link in Safari of Chrome, niet in WhatsApp of Messenger.') + '</div>' + CAM_KNOP);
+  }
+}
+camBox(CAM_KNOP);
+if (navigator.permissions) navigator.permissions.query({name:'camera'}).then(p => { if (p.state === 'granted') camBox(CAM_OK); }).catch(() => {});
+
 /* ===== Berichten van Kevin ===== */
 function onRegie(m){
   switch (m.t){
@@ -207,7 +228,7 @@ function onRegie(m){
     case 'raak':     toonRaak(m.n); break;
     case 'geef':     naarPamper({t:'geef', wat: m.wat}); break;
     case 'regels':
-      $('lg').value = m.regels; $('lnote').textContent = (helpt || 'Je helper') + ' stuurde de 3 regels!';
+      $('lg').value = m.regels; $('lnote').textContent = (helpt || 'Je helper') + ' heeft de 3 regels geschreven!';
       break;
     case 'solo':
       helpt = ''; $('helper').style.display = 'none'; naarPamper({t:'solo'});
@@ -631,7 +652,7 @@ window.addEventListener('message', e => {
 /* ===== 5. Lied ===== */
 function verstuurLied(){
   const t = $('lt').value.trim(), r = $('lr').value.trim(), g = $('lg').value.trim();
-  if (!t || !r || !g){ $('lnote').textContent = 'Vul titel, refrein en 3 regels in.'; return; }
+  if (!t || !r){ $('lnote').textContent = 'Vul een titel en een refrein in.'; return; }
   send({t:'lied', titel: t, refrein: r, regels: g});
   $('lnote').textContent = 'Verstuurd! Kevin zorgt voor de muziek.';
 }

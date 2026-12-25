@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:38</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:54</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -46,6 +46,7 @@
     <h1 id="hoi"></h1>
     <p class="muted">Hier verschijnen je opdrachten en stemmen. Blijf deze pagina openhouden.</p>
 
+    <div class="cambox center" style="text-align:center;margin:8px 0"></div>
     <div id="helper-kaart" class="card hide">
       <div class="muted">Jij helpt Kelly</div>
       <div id="helper-inhoud"></div>
@@ -132,6 +133,25 @@ function laatZien(id){
   ['opdracht-kaart','lied-kaart','wacht'].forEach(k => $(k).classList.toggle('hide', k !== id));
 }
 
+/* ===== Camera vooraf toestaan ===== */
+function camBox(html){ document.querySelectorAll('.cambox').forEach(b => { b.innerHTML = html; const k = b.querySelector('button'); if (k) k.onclick = camToestaan; }); }
+const CAM_OK = '<div style="font-weight:700">✅ Camera is toegestaan</div>';
+const CAM_KNOP = '<button class="gold" style="font-size:18px">📷 Camera toestaan</button>';
+async function camToestaan(){
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+    s.getTracks().forEach(t => t.stop());
+    camBox(CAM_OK);
+  } catch(e){
+    const geblokkeerd = e && e.name === 'NotAllowedError';
+    camBox('<div style="background:#b3262e;color:#fff;border-radius:12px;padding:12px;margin:6px 0;line-height:1.5"><b>Camera niet toegestaan.</b><br>'
+      + (geblokkeerd ? '<b>iPhone:</b> menu naast het adres → Website-instellingen → Camera → Sta toe.<br><b>Android:</b> icoontje links van het adres → Toestemmingen → Camera → Toestaan.'
+        : 'Open de link in Safari of Chrome, niet in WhatsApp of Messenger.') + '</div>' + CAM_KNOP);
+  }
+}
+camBox(CAM_KNOP);
+if (navigator.permissions) navigator.permissions.query({name:'camera'}).then(p => { if (p.state === 'granted') camBox(CAM_OK); }).catch(() => {});
+
 /* ===== Berichten van Kevin ===== */
 DB.ref(TOPIC_GAST).orderByChild('ts').startAt(START).on('child_added', snap => {
   const m = snap.val();
@@ -178,7 +198,7 @@ function toonTaak(m){
   const knop = (tekst, actie) => `<button class="gold" onclick="${actie}">${tekst}</button>`;
   const uitleg = t => `<p style="font-size:17px;font-weight:700">${t}</p>`;
   let h = '';
-  if (m.taak === 'broodje') h = uitleg('Jullie werken samen! Jij leest de bestelling, Kelly maakt het broodje. Samen minstens 5 goede broodjes.<br>Alleen jij ziet de bestelling: zeg de lagen één voor één, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
+  if (m.taak === 'broodje') h = '<p><b>Jullie werken samen!</b><br>Jij en <b>Kelly</b> staan achter de toonbank. Samen maken jullie minstens <b>5 goede broodjes</b>.</p>' + '<p>👀 <b>Jij</b> ziet de bestelling op je telefoon en zegt ze laag per laag.<br>✋ <b>Kelly</b> ziet de bestelling niet. Zij tikt de ingrediënten aan in die volgorde, van onder naar boven.</p>' + '<p>Klaar? Kelly tikt op <b>Broodje klaar</b>. Meteen komt de volgende bestelling. Een fout broodje telt niet mee.</p>' + '<div id="h-bestelling"></div>';
   if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span><span id="h-zoek-${i}">${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</span></div>`).join('');
   if (m.taak === 'bekken') h = uitleg('Fles en pan! Jij krijgt het deksel of vergiet. Blinddoek om en weer de fles van Kelly af. Raakt ze jou 5 keer, dan haalt ze de opdracht.') + '<div class="big" id="h-raak">0 / 5</div>';
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
