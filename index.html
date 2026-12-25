@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:08</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
 <div id="midden"></div>
 <div id="helper"></div>
 
@@ -123,7 +123,7 @@
 
 <!-- 4. Pamper-paniek -->
 <div class="view" id="v-pamper">
-  <iframe id="pamperframe" src="pamper.html?app=1&v=0047" title="Pamper Paniek"></iframe>
+  <iframe id="pamperframe" src="pamper.html?app=1&v=0119" title="Pamper Paniek"></iframe>
 </div>
 
 <!-- 5. Lied -->
@@ -139,7 +139,8 @@
 
 <div class="view" id="v-lied">
   <h1>5. Lied schrijven</h1>
-  <p class="muted">Bedenk een titel, een refrein en 3 coupletregels. ChatGPT mag als hulplijn.</p>
+  <p class="muted">Bedenk een titel, een refrein en 3 coupletregels.</p>
+  <p style="font-size:18px;font-weight:700">💡 Je mag ChatGPT gebruiken!</p>
   <div class="card">
     <label for="lt">Titel</label>
     <textarea id="lt" rows="1"></textarea>
@@ -173,7 +174,7 @@ const TOPIC = 'kelly';   // zelfde als TOPIC_KELLY in regie.html
 
 
 const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
-let rest = 60;
+let rest = 90;
 let pamperDone = false;
 let order = [];
 let sel = [];
@@ -281,7 +282,7 @@ function start(m){
     case 'bekken':
       toonRaak(0); $('fp-helper').textContent = helpt || 'je helper'; show('bekken');
       break;
-    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 60; pamperDone = false; show('pamper'); naarPamper({t:'start', rest, helper: helpt}); break;
+    case 'pamper': rest = (typeof m.rest === 'number' && m.rest > 0) ? m.rest : 90; pamperDone = false; show('pamper'); naarPamper({t:'start', rest, helper: helpt}); break;
     case 'lied': ['lt','lr','lg'].forEach(id => $(id).value = ''); $('lnote').textContent = ''; show('lied'); break;
     case 'opdracht':
       opdrachtTekst = m.tekst || '';
@@ -551,12 +552,34 @@ function cameraApp(){   // noodoplossing als de camera in de pagina niet mag
     input.click();
   });
 }
+// geen camera: zeg waarom, en laat zelf kiezen
+function geenCamera(fout){
+  const soort = fout ? fout.name : '';
+  const uitleg = !fout ? 'Deze browser kan de camera niet gebruiken. Open de link in <b>Safari</b> of <b>Chrome</b>, niet in WhatsApp, Messenger of een QR-app.'
+    : soort === 'NotAllowedError' ? 'De camera is geblokkeerd. <br><b>iPhone:</b> tik links of rechts van het adres op het menu, dan Website-instellingen, Camera, Sta toe.<br><b>Android:</b> tik op het icoontje links van het adres, dan Toestemmingen, Camera, Toestaan.'
+    : soort === 'NotReadableError' ? 'De camera is al in gebruik. Sluit andere apps en tabbladen die de camera gebruiken.'
+    : soort === 'NotFoundError' ? 'Dit toestel heeft geen camera.'
+    : 'De camera start niet.';
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.id = 'cam';
+    d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center';
+    d.innerHTML = '<div style="font-size:24px;font-weight:800">📷 Camera gaat niet open</div><div style="font-size:17px;line-height:1.5">' + uitleg + '</div>'
+      + '<div style="font-size:12px;opacity:.6">' + (soort || 'geen camera-API') + '</div>'
+      + '<button class="gold" id="cam-opnieuw">Probeer opnieuw</button><button id="cam-bestand">Kies een foto</button><button id="cam-weg">Annuleer</button>';
+    document.body.appendChild(d);
+    camKlaar = res;
+    d.querySelector('#cam-weg').onclick = () => sluitCam();
+    d.querySelector('#cam-opnieuw').onclick = async () => { camKlaar = null; sluitCam(); res(await neemFoto()); };
+    d.querySelector('#cam-bestand').onclick = async () => { const url = await cameraApp(); if (url) sluitCam(url); };
+  });
+}
 async function neemFoto(){
   sluitCam();
-  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return cameraApp();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return geenCamera(null);
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false}); }
-  catch(e){ return cameraApp(); }
+  catch(e){ return geenCamera(e); }
   camStream = stream;
   const d = document.createElement('div');
   d.id = 'cam';

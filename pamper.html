@@ -39,7 +39,7 @@
 <body>
 <div id="app">
   <div id="hud">
-    <div id="rij"><span id="level">Luier 1</span><span id="tijd">60</span></div>
+    <div id="rij"><span id="level">Luier 1</span><span id="tijd">90</span></div>
     <div id="balk"><div id="vul"></div></div>
     <div id="opdracht">Klaar om te starten?</div>
   </div>
@@ -111,8 +111,8 @@ const NS = 'http://www.w3.org/2000/svg';
 const svg = $('s');
 const INAPP = new URLSearchParams(location.search).has('app') && window.parent !== window;
 const meld = bericht => { if (INAPP) window.parent.postMessage(bericht, location.origin); };
-const TIJDEN = [60, 50, 42, 36];
-let level = 1, rest = 60, max = 60, fase = 'wacht', chaos = null, klok = null;
+const TIJDEN = [90, 75, 63, 54];
+let level = 1, rest = 90, max = 90, fase = 'wacht', chaos = null, klok = null;
 let helper = '', heeft = {};
 const NODIG = {veeg:['doekje','een doekje'], nieuw:['luier','een schone luier'], poeder:['talk','de talk']};
 function opdrachtZin(){
@@ -468,7 +468,7 @@ if (INAPP){
       clearTimeout(eindTimer); clearInterval(ctijd); level = 1;
       helper = m.helper || ''; heeft = {};
       start();
-      rest = m.rest; max = Math.max(60, rest); toonTijd();
+      rest = m.rest; max = Math.max(90, rest); toonTijd();
     }
     if (m.t === 'tick' && fase !== 'klaar'){
       rest = m.rest; toonTijd();

@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:08</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -182,7 +182,7 @@ function toonTaak(m){
   if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span><span id="h-zoek-${i}">${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</span></div>`).join('');
   if (m.taak === 'bekken') h = uitleg('Fles en pan! Jij krijgt het deksel of vergiet. Blinddoek om en weer de fles van Kelly af. Raakt ze jou 5 keer, dan haalt ze de opdracht.') + '<div class="big" id="h-raak">0 / 5</div>';
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
-  if (m.taak === 'lied') h = uitleg('Kelly schrijft de titel en het refrein. Jij schrijft de 3 regels.') + '<textarea id="h-regels" rows="3" placeholder="3 regels"></textarea>' + knop('Stuur naar Kelly', 'stuurRegels()');
+  if (m.taak === 'lied') h = uitleg('Kelly schrijft de titel en het refrein. Jij schrijft de 3 regels.<br>💡 Je mag ChatGPT gebruiken!') + '<textarea id="h-regels" rows="3" placeholder="3 regels"></textarea>' + knop('Stuur naar Kelly', 'stuurRegels()');
   if (m.taak === 'opdracht') h = uitleg('Opdracht: ' + esc(m.tekst)) + '<span id="h-opdracht">' + knop('📷 Neem de foto', "helperFoto('opdracht')") + '</span>';
   $('helper-inhoud').innerHTML = h; $('helper-note').textContent = '';
   if (m.taak === 'zoek') (m.items || []).forEach(it => {
@@ -236,12 +236,34 @@ function cameraApp(){   // noodoplossing als de camera in de pagina niet mag
     input.click();
   });
 }
+// geen camera: zeg waarom, en laat zelf kiezen
+function geenCamera(fout){
+  const soort = fout ? fout.name : '';
+  const uitleg = !fout ? 'Deze browser kan de camera niet gebruiken. Open de link in <b>Safari</b> of <b>Chrome</b>, niet in WhatsApp, Messenger of een QR-app.'
+    : soort === 'NotAllowedError' ? 'De camera is geblokkeerd. <br><b>iPhone:</b> tik links of rechts van het adres op het menu, dan Website-instellingen, Camera, Sta toe.<br><b>Android:</b> tik op het icoontje links van het adres, dan Toestemmingen, Camera, Toestaan.'
+    : soort === 'NotReadableError' ? 'De camera is al in gebruik. Sluit andere apps en tabbladen die de camera gebruiken.'
+    : soort === 'NotFoundError' ? 'Dit toestel heeft geen camera.'
+    : 'De camera start niet.';
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.id = 'cam';
+    d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center';
+    d.innerHTML = '<div style="font-size:24px;font-weight:800">📷 Camera gaat niet open</div><div style="font-size:17px;line-height:1.5">' + uitleg + '</div>'
+      + '<div style="font-size:12px;opacity:.6">' + (soort || 'geen camera-API') + '</div>'
+      + '<button class="gold" id="cam-opnieuw">Probeer opnieuw</button><button id="cam-bestand">Kies een foto</button><button id="cam-weg">Annuleer</button>';
+    document.body.appendChild(d);
+    camKlaar = res;
+    d.querySelector('#cam-weg').onclick = () => sluitCam();
+    d.querySelector('#cam-opnieuw').onclick = async () => { camKlaar = null; sluitCam(); res(await neemFoto()); };
+    d.querySelector('#cam-bestand').onclick = async () => { const url = await cameraApp(); if (url) sluitCam(url); };
+  });
+}
 async function neemFoto(){
   sluitCam();
-  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return cameraApp();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return geenCamera(null);
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false}); }
-  catch(e){ return cameraApp(); }
+  catch(e){ return geenCamera(e); }
   camStream = stream;
   const d = document.createElement('div');
   d.id = 'cam';

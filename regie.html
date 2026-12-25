@@ -51,7 +51,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:08</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:23</div>
 <header>
   <h1>Regie · Secret Santa</h1>
   <div id="status" class="lab" style="background:#fff;color:#7a6f66;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600">● Kelly: wachten op verbinding</div>
@@ -84,6 +84,8 @@
     <p class="hint" style="margin-top:10px">Voorstellen van gasten voor de zoektocht (verschijnen zolang Kelly de broodjes maakt):</p>
     <div id="bro-live" style="margin-top:8px"></div>
     <div id="voorstellen"></div>
+    <button class="gold" data-act="spel-af" data-g="broodje" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-broodje" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="broodje">↺ Reset dit onderdeel</button></div>
   </section>
 
@@ -103,6 +105,8 @@
       <input id="zoek-new" placeholder="nieuw voorwerp">
       <button data-act="zoek-add">Toevoegen</button>
     </div>
+    <button class="gold" data-act="spel-af" data-g="zoek" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-zoek" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="zoek">↺ Reset dit onderdeel</button></div>
   </section>
 
@@ -116,13 +120,15 @@
       <button class="ok" data-act="raak" data-d="1" style="flex:1;font-size:26px;padding:20px">Raak!</button>
       <button data-act="raak" data-d="-1">−1</button>
     </div>
+    <button class="gold" data-act="spel-af" data-g="bekken" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-bekken" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="bekken">↺ Reset dit onderdeel</button></div>
   </section>
 
   <section>
     <h2>4. Pamper-paniek <span id="pts-p"></span></h2>
-    <p class="hint">60 seconden. Chaos-effecten komen vanzelf op een willekeurig moment. Klaar binnen de tijd = 10 pt.</p>
-    <div class="timer" id="timer">60s</div>
+    <p class="hint">1,5 minuut. Chaos-effecten komen vanzelf op een willekeurig moment. Klaar binnen de tijd = 10 pt.</p>
+    <div class="timer" id="timer">90s</div>
     <div class="lab" id="pamper-staat" style="text-align:center;font-weight:700"></div>
     <div style="text-align:center">
       <button class="ok" data-act="start-pamper">Start</button>
@@ -136,6 +142,8 @@
       <button data-act="effect" data-e="beweeg">Baby beweegt weg</button>
     </div>
     <div class="banner" id="banner"></div>
+    <button class="gold" data-act="spel-af" data-g="pamper" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-pamper" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="pamper">↺ Reset dit onderdeel</button></div>
   </section>
 
@@ -147,6 +155,8 @@
     <div id="liedtekst" style="margin:8px 0"></div>
     <div id="lied"></div>
     <div class="row"><span class="name">Stemmen</span><span id="lied-stemmen" class="lab"></span></div>
+    <button class="gold" data-act="spel-af" data-g="lied" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-lied" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="lied">↺ Reset dit onderdeel</button></div>
   </section>
 
@@ -155,6 +165,8 @@
     <p class="hint">Schrijf een opdracht. Kelly ziet hem op haar scherm, maakt de foto en stuurt die naar jou. Goedgekeurd = 10 pt.</p>
     <div class="row"><input id="op-tekst" placeholder="bv. een foto met een kerstmuts op" style="flex:1"><button class="gold" data-act="start-opdracht">Start opdracht</button></div>
     <div class="lab" id="op-lijst" style="margin-top:6px"></div>
+    <button class="gold" data-act="spel-af" data-g="opdracht" style="width:100%;margin-top:10px;font-size:18px;padding:14px">✓ Afsluiten en punten tellen</button>
+    <div class="lab" id="af-opdracht" style="font-weight:700;margin-top:4px"></div>
     <div style="text-align:right;margin-top:10px"><button class="danger" data-act="spel-reset" data-g="opdracht">↺ Reset dit onderdeel</button></div>
   </section>
 
@@ -227,8 +239,8 @@ function fresh(){
     spelen: {broodje:{min:2, eind:0}, zoek:{min:3, eind:0}, bekken:{min:3, eind:0}, lied:{min:5, eind:0}},
     bro: {goed: 0, fout: 0, order: '', live: []},
     zoek: [{naam:'kerstbal', ok:null, getoond:false}, {naam:'rode sok', ok:null, getoond:false}, {naam:'iets dat glinstert', ok:null, getoond:false}],
-    raak: 0,
-    pamper: {klaar: false, rest: 60, trig: []},
+    raak: 0, af: {}, actief: '',
+    pamper: {klaar: false, rest: 90, trig: []},
     lied: {titel: 0, refrein: 0, coupletten: 0, stemmen: {}},
     tekst: null,
     fotos: [],
@@ -248,6 +260,7 @@ function load(){
   const d = fresh();
   for (const k in d) if (S[k] === undefined) S[k] = d[k];
   if (!S.pamper.trig) S.pamper.trig = [];
+  if (!S.pamper.klaar && S.pamper.rest === 60 && !S.pamper.trig.length) S.pamper.rest = 90;   // oude opgeslagen waarde
   if (!S.lied.stemmen) S.lied.stemmen = {};
 }
 function save(){
@@ -265,6 +278,7 @@ function save(){
 function send(o, kanaal){
   o.van = 'regie';
   o.ts = Date.now();
+  if (o.t === 'start' && kanaal === 'kelly') S.actief = o.o;
   if (o.t === 'start' && kanaal === 'kelly') o.helper = S.helper || '';
   DB.ref(kanaal === 'gast' ? TOPIC_GAST : TOPIC_KELLY).push(o).catch(() => log('Verzenden mislukt'));
   if (o.t === 'start' && kanaal === 'kelly' && S.helper){
@@ -734,7 +748,7 @@ function render(){
     <div class="lab">Fouten bij deze bestelling: ${b.fouten || 0}</div>
     <div class="lab">Goede broodjes: ${b.klaar || 0} van minimaal 5</div>
     <div style="max-width:180px">${broodjeSVG(live)}</div>`;
-  renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderCheckin(); renderAntwoorden(); renderLog();
+  renderZoek(); renderVoorstellen(); renderBekken(); renderPamper(); renderLied(); renderFotos(); renderGasten(); renderCheckin(); renderAntwoorden(); renderLog(); renderAf();
 }
 const SPEL_NAAM = {broodje:'1. Broodjesrush', zoek:'2. Zoektocht', bekken:'3. Fles & pan', lied:'5. Liedje'};
 function startSpel(g){
@@ -750,7 +764,7 @@ let lotingBezig = false, lotingNr = 0, magDoor = false;
 function moetLoten(a){
   if (!LOT_NAAM[a] || !S.gasten.length) return false;
   if (a === 'start-zoek' && (S.zoekTot || S.zoekKeur)) return false;
-  if (a === 'start-pamper') return !timerId && !S.pamper.klaar && S.pamper.rest === 60;   // niet bij hervatten na pauze
+  if (a === 'start-pamper') return !timerId && !S.pamper.klaar && S.pamper.rest === 90;   // niet bij hervatten na pauze
   if (a === 'start-opdracht') return !!($('op-tekst').value || '').trim();
   return true;
 }
@@ -804,12 +818,34 @@ function resetSpel(g){
   if (g === 'broodje'){ S.bro = vers.bro; S.voorstellen = []; }
   if (g === 'zoek'){ stopIdeeen(); S.ideeen = []; S.zoek.forEach(z => { z.ok = null; z.getoond = false; delete z.wie; }); S.voorstellen = []; }
   if (g === 'bekken'){ S.raak = 0; send({t:'raak', n: 0}, 'kelly'); send({t:'raak', n: 0}, 'gast'); }
-  if (g === 'pamper'){ stopTimer(); S.pamper = vers.pamper; send({t:'tick', rest: 60}, 'kelly'); }
+  if (g === 'pamper'){ stopTimer(); S.pamper = vers.pamper; send({t:'tick', rest: 90}, 'kelly'); }
   if (g === 'lied'){ S.lied = vers.lied; if (!S.lied.stemmen) S.lied.stemmen = {}; S.tekst = vers.tekst; }
   if (g === 'gasten'){ S.opdrachten = []; S.antwoorden = []; }
+  delete S.af[g];
   S.fotos = S.fotos.filter(f => f.type !== g);
   wisUitDatabase(v => (v.t === 'foto' && (v.type === g || v.taak === g || (g === 'gasten' && v.van === 'gast' && !v.taak))));
   commit('Gewist: ' + RESET_NAAM[g]);
+}
+
+/* ===== Opdracht afsluiten: punten blijven staan ===== */
+const PUNTEN = {broodje:'b', zoek:'z', bekken:'k', pamper:'p', lied:'l', opdracht:'op'};
+function sluitSpel(g){
+  if (g === 'bekken' && (S.raak || 0) < 5 && !confirm('Nog geen 5 keer raak (' + (S.raak || 0) + '). Toch afsluiten? Dat geeft 0 punten.')) return;
+  if (g === 'pamper' && !S.pamper.klaar && !confirm('De baby is nog niet verschoond. Toch afsluiten? Dat geeft 0 punten.')) return;
+  if ((g === 'zoek' || g === 'opdracht') && S.fotos.some(f => f.type === g && f.status === null) && !confirm('Er zijn nog foto\'s die je niet beoordeeld hebt. Die tellen niet mee. Toch afsluiten?')) return;
+  if (g === 'zoek') stopIdeeen();
+  if (g === 'pamper') stopTimer();
+  stopSpel(g);
+  if (S.actief === g){   // alleen het spel dat nu loopt van het scherm halen
+    lotingNr++; lotingBezig = false; helperWeg(); S.helper = ''; S.actief = '';
+    send({t:'stop'}, 'kelly'); send({t:'stop'}, 'gast');
+  }
+  S.af[g] = true;
+  commit('Afgesloten: ' + RESET_NAAM[g] + ' (' + scores()[PUNTEN[g]] + ' punten)');
+}
+function renderAf(){
+  const p = scores();
+  Object.keys(PUNTEN).forEach(g => { $('af-' + g).textContent = S.af[g] ? '✓ Afgesloten: ' + p[PUNTEN[g]] + ' punten geteld' : ''; });
 }
 
 function renderSpelTimers(){
@@ -882,8 +918,8 @@ function startTimer(){
     const keys = Object.keys(EFFECTEN);
     const pick = () => keys[Math.floor(Math.random() * keys.length)];
     P.trig = [
-      {at: 40 + Math.floor(Math.random()*8), e: pick(), done: false},
-      {at: 15 + Math.floor(Math.random()*10), e: pick(), done: false}
+      {at: 60 + Math.floor(Math.random()*12), e: pick(), done: false},
+      {at: 25 + Math.floor(Math.random()*12), e: pick(), done: false}
     ];
   }
   send({t:'start', o:'pamper', rest: P.rest}, 'kelly');
@@ -913,6 +949,11 @@ document.addEventListener('click', e => {
   const a = t.dataset.act;
   const i = Number(t.dataset.i);
 
+  if (!magDoor && /^start-/.test(a)){
+    const g = a.slice(6);
+    if (S.af[g] && (g === 'bekken' || g === 'zoek') && !confirm(RESET_NAAM[g] + ' is al afgesloten. Opnieuw starten wist die punten. Doorgaan?')) return;
+    delete S.af[g];
+  }
   // eerst loten wie Kelly helpt, daarna pas start de opdracht
   if (!magDoor && moetLoten(a)){
     if (!lotingBezig) loot(a);
@@ -922,6 +963,7 @@ document.addEventListener('click', e => {
   if (a === 'stop-kelly' || a === 'reset' || /^start-/.test(a) && a !== 'start-zoek') stopIdeeen();
   if (a === 'solo'){ send({t:'solo'}, 'kelly'); return commit('Kelly speelt verder zonder helper'); }
 
+  if (a === 'spel-af') return sluitSpel(t.dataset.g);
   if (a === 'spel-reset'){
     const g = t.dataset.g;
     if (confirm('Alles van ' + RESET_NAAM[g] + ' wissen (punten en foto\'s)?')) resetSpel(g);
@@ -951,7 +993,7 @@ document.addEventListener('click', e => {
     }
     case 'start-zoek':
       if (S.zoekTot || S.zoekKeur) return;
-      S.ideeen = []; S.zoekTot = Date.now() + 90000;
+      S.ideeen = []; S.zoekTot = Date.now() + 90000; S.actief = 'zoek';
       send({t:'zoek-wacht', sec: 90}, 'kelly'); send({t:'zoek-ideeen', sec: 90}, 'gast');
       return commit('Zoektocht: de gasten geven 1,5 minuut voorstellen in');
     case 'idee-ok':  S.ideeen[i].ok = true;  return commit('Voorstel goedgekeurd: ' + S.ideeen[i].tekst);
@@ -994,8 +1036,8 @@ document.addEventListener('click', e => {
       if (S.pamper.rest > 0){ S.pamper.klaar = true; return commit('Pamper klaar binnen de tijd (+10)'); }
       return commit('Te laat, geen punten');
     case 'timer-reset':
-      stopTimer(); S.pamper = {klaar: false, rest: 60, trig: []};
-      send({t:'tick', rest: 60}, 'kelly');
+      stopTimer(); S.pamper = {klaar: false, rest: 90, trig: []};
+      send({t:'tick', rest: 90}, 'kelly');
       return commit('Pamper-timer gereset');
     case 'effect': fire(t.dataset.e); return;
 
