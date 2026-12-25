@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 00:47</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:08</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -165,7 +165,7 @@ function loting(m){
   }, 4000));
 }
 let helperTaak = null, helperVolgorde = [], helperLagen = 0, helperKlaar = 0;
-function helperWeg(){ helperTaak = null; $('helper-kaart').classList.add('hide'); }
+function helperWeg(){ const a = document.getElementById('afgekeurd'); if (a) a.remove(); helperTaak = null; $('helper-kaart').classList.add('hide'); }
 function toonBestelling(){
   const box = $('h-bestelling'); if (!box) return;
   box.innerHTML = helperVolgorde.length ? helperVolgorde.map((ing, n) =>
@@ -192,12 +192,27 @@ function toonTaak(m){
   $('helper-kaart').classList.remove('hide');
   toonBestelling();
 }
+function fotoAfgekeurd(wat, url){
+  const oud = document.getElementById('afgekeurd'); if (oud) oud.remove();
+  const d = document.createElement('div');
+  d.id = 'afgekeurd';
+  d.style.cssText = 'position:fixed;inset:0;z-index:1001;background:rgba(120,20,25,.95);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px';
+  d.innerHTML = '<div style="font-size:30px;font-weight:800">❌ Foto niet goed!</div><div style="font-size:20px">' + esc(wat) + '</div>'
+    + (url ? '<img src="' + esc(url) + '" alt="" style="max-width:90%;max-height:45vh;border-radius:12px">' : '')
+    + '<button class="gold" style="font-size:20px;padding:14px 24px">Opnieuw proberen</button>';
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+  if (navigator.vibrate) navigator.vibrate(300);
+}
+let mijnFotos = {};
 const MERK = ok => ok === true ? '<b style="color:#1f6b3a">✅ Goed</b>' : ok === false ? '<b style="color:#b3262e">❌ Niet goed</b>' : '<b style="color:#c9962b">⏳ Verstuurd</b>';
 function zoekMerk(item, ok){
   if (!helperTaak || helperTaak.taak !== 'zoek') return;
   const i = (helperTaak.items || []).indexOf(item);
   const el = i >= 0 && $('h-zoek-' + i);
-  if (el) el.innerHTML = MERK(ok);
+  if (!el) return;
+  el.innerHTML = ok === false
+    ? '<button class="red" onclick="helperFoto(\'zoek\',' + i + ')">❌ Opnieuw</button>' : MERK(ok);
 }
 function geef(wat){
   send({t:'geef', wat});
@@ -260,6 +275,7 @@ async function helperFoto(taak, i){
   const item = taak === 'zoek' ? helperTaak.items[i] : (taak === 'opdracht' ? helperTaak.tekst : '');
   const url = await neemFoto();
   if (!url) return;
+  mijnFotos[taak + ':' + item] = url;
   send({t:'foto', taak, item, url});
   $('helper-note').textContent = 'Foto verstuurd!';
   if (taak === 'zoek') zoekMerk(item, null);          // één foto per voorwerp
@@ -272,8 +288,22 @@ function onRegie(m){
   if (m.t === 'zoek-ideeen-klaar') return ideeenStop();
   if (m.t === 'stop' || m.t === 'loting') ideeenStop();
   if (m.t === 'loting' || m.t === 'stop' || m.t === 'taak-weg') sluitCam();
-  if (m.t === 'zoek-status'){ if (m.wie === naam) zoekMerk(m.naam, m.ok); return; }
-  if (m.t === 'opdracht-status'){ if (m.wie === naam && $('h-opdracht')) $('h-opdracht').innerHTML = MERK(m.ok); return; }
+  if (m.t === 'zoek-status'){
+    if (m.wie !== naam) return;
+    zoekMerk(m.naam, m.ok);
+    if (m.ok === false && helperTaak && helperTaak.taak === 'zoek'){ $('helper-note').textContent = ''; fotoAfgekeurd(m.naam, mijnFotos['zoek:' + m.naam]); }
+    return;
+  }
+  if (m.t === 'opdracht-status'){
+    if (m.wie !== naam || !$('h-opdracht')) return;
+    if (m.ok) $('h-opdracht').innerHTML = MERK(true);
+    else {
+      $('h-opdracht').innerHTML = '<button class="red" onclick="helperFoto(\'opdracht\')">❌ Opnieuw</button>';
+      $('helper-note').textContent = '';
+      fotoAfgekeurd(helperTaak.tekst, mijnFotos['opdracht:' + helperTaak.tekst]);
+    }
+    return;
+  }
   if (m.t === 'taak'){ if (m.aan === naam) toonTaak(m); else helperWeg(); return; }
   if (m.t === 'help'){
     if (m.aan !== naam || !helperTaak) return;

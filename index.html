@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 00:47</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:08</div>
 <div id="midden"></div>
 <div id="helper"></div>
 
@@ -103,8 +103,7 @@
 <!-- 2. Zoektocht (camera) -->
 <div class="view" id="v-zoek">
   <h1>2. Zoektocht</h1>
-  <p class="muted">Zoek het voorwerp en tik op "Ik toon het". Na 3 seconden wordt de foto automatisch naar Kevin gestuurd.</p>
-  <div class="stage"><video id="zoekvid" playsinline muted></video></div>
+  <p class="muted">Zoek het voorwerp, tik op "📷 Foto" en neem de foto. Ze gaat meteen naar Kevin.</p>
   <div class="card" id="zoeklijst"></div>
   <p class="center muted" id="znote"></p>
 </div>
@@ -134,8 +133,7 @@
     <div class="muted">Opdracht van Kevin:</div>
     <div id="opdracht-tekst" style="font-size:22px;font-weight:700;margin-top:6px"></div>
   </div>
-  <div class="stage"><video id="opvid" playsinline muted></video></div>
-  <button class="gold" id="opknop" onclick="opdrachtFoto()">Maak de foto</button>
+  <div class="center"><button class="gold" id="opknop" onclick="opdrachtFoto()">📷 Neem de foto</button></div>
   <p class="center muted" id="onote"></p>
 </div>
 
@@ -175,14 +173,13 @@ const TOPIC = 'kelly';   // zelfde als TOPIC_KELLY in regie.html
 
 
 const INGR = ['achterham','jong belegen kaas','roombrie','kipfilet','eiersalade','tonijnsalade','komkommer','tomaat','filet americain','rundvleessalade'];
-let stream = null;
 let rest = 60;
 let pamperDone = false;
 let order = [];
 let sel = [];
 let zoekItems = [];
 let zoekStatus = {};
-let zoekVerstuurd = {}, helperItems = [];
+let zoekVerstuurd = {}, helperItems = [], mijnFotos = {};
 let curZoek = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -199,22 +196,8 @@ let broodjesKlaar = 0;
 function show(id){
   huidigScherm = id;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
-  if (id !== 'zoek' && id !== 'opdracht') camOff();
+  sluitCam();   // open camera hoort bij het vorige scherm
   if (id !== 'bekken') muziekUit();
-}
-
-async function camOn(vid, facing){
-  camOff();
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode: facing}, audio: false});
-    vid.srcObject = stream;
-    await vid.play();
-  } catch(e) {
-    alert('Camera niet beschikbaar. Geef toestemming in je browser.');
-  }
-}
-function camOff(){
-  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
 }
 
 /* ===== Berichten van Kevin ===== */
@@ -233,8 +216,16 @@ function onRegie(m){
       break;
     case 'zoek-wacht': zoekWacht(m.sec); break;
     case 'zoek-lijst': zoekItems = m.items || []; renderZoek(); break;
-    case 'zoek-status': zoekStatus[m.naam] = m.ok; renderZoek(); break;
+    case 'zoek-status':
+      zoekStatus[m.naam] = m.ok;
+      if (m.ok === false && m.wie === 'Kelly' && huidigScherm === 'zoek' && zoekItems.includes(m.naam)){
+        delete zoekVerstuurd[m.naam]; middenWeg(); fotoAfgekeurd(m.naam, mijnFotos[m.naam]);
+      }
+      renderZoek(); break;
     case 'opdracht-status':
+      if (!m.ok && m.wie === 'Kelly' && huidigScherm === 'opdracht'){
+        $('opknop').disabled = false; middenWeg(); fotoAfgekeurd(opdrachtTekst, mijnFotos['opdracht']);
+      }
       if (huidigScherm === 'opdracht') $('onote').textContent = (m.ok ? '✅ Goedgekeurd: ' : '❌ Afgekeurd: ') + (m.wie === 'Kelly' ? 'jouw foto' : 'de foto van ' + m.wie);
       break;
     case 'tick':     rest = m.rest; renderPamper(); break;
@@ -246,6 +237,7 @@ function onRegie(m){
 
 let lotTimers = [];
 function stopLoting(){
+  const a = document.getElementById('afgekeurd'); if (a) a.remove();
   lotTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lotTimers = [];
   middenWeg(); $('helper').style.display = 'none';
 }
@@ -284,7 +276,7 @@ function start(m){
     case 'zoek':
       stopLoting(); if (helpt){ $('helper').textContent = '🤝 Helper: ' + helpt; $('helper').style.display = 'block'; }
       zoekItems = m.items || []; zoekStatus = {}; zoekVerstuurd = {}; helperItems = m.helperItems || [];
-      renderZoek(); show('zoek'); camOn($('zoekvid'), 'environment');
+      renderZoek(); show('zoek');
       break;
     case 'bekken':
       toonRaak(0); $('fp-helper').textContent = helpt || 'je helper'; show('bekken');
@@ -295,7 +287,7 @@ function start(m){
       opdrachtTekst = m.tekst || '';
       $('opdracht-tekst').textContent = opdrachtTekst;
       $('onote').textContent = ''; $('opknop').disabled = false;
-      show('opdracht'); camOn($('opvid'), 'user');
+      show('opdracht');
       break;
   }
 }
@@ -446,8 +438,9 @@ function klaarBroodje(){
 function renderZoek(){
   $('zoeklijst').innerHTML = zoekItems.map((n, i) => {
     const s = zoekStatus[n];
-    const rechts = s === true ? '<b style="color:#1f6b3a">✅ Goed</b>' : s === false ? '<b style="color:#b3262e">❌ Niet goed</b>'
-      : zoekVerstuurd[n] ? '<b style="color:#c9962b">⏳ Verstuurd</b>' : `<button class="gold" onclick="toon(${i})">Ik toon het</button>`;
+    const rechts = s === true ? '<b style="color:#1f6b3a">✅ Goed</b>'
+      : s === false && !zoekVerstuurd[n] ? `<button class="red" onclick="toon(${i})">❌ Opnieuw</button>`
+      : zoekVerstuurd[n] ? '<b style="color:#c9962b">⏳ Verstuurd</b>' : `<button class="gold" onclick="toon(${i})">📷 Foto</button>`;
     return `<div class="row"><span>${esc(n)}</span>${rechts}</div>`;
   }).join('') || '<p class="muted">Nog geen opdracht.</p>';
   if (helpt && helperItems.length) $('zoeklijst').innerHTML += '<div class="muted" style="margin-top:10px"><b>' + esc(helpt) + ' zoekt:</b></div>'
@@ -462,24 +455,15 @@ function midden(html, duurMs){
   if (duurMs) middenTimer = setTimeout(middenWeg, duurMs);
 }
 function middenWeg(){ $('midden').style.display = 'none'; }
-function toon(i){
-  if (zoekVerstuurd[zoekItems[i]]) return;
-  curZoek = zoekItems[i];
-  send({t:'zoek-toon', naam: curZoek});
-  if (!$('zoekvid').videoWidth){
-    midden('<div class="klein">Camera is nog niet klaar.<br>Wacht even en tik opnieuw.</div>', 4000);
-    return;
-  }
-  zoekVerstuurd[curZoek] = true; renderZoek();   // één foto per voorwerp
-  let n = 3;
-  midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>');
-  const teller = setInterval(() => {
-    n--;
-    if (n > 0){ midden('<div class="big">' + n + '</div><div class="klein">Houd ' + esc(curZoek) + ' voor de camera</div>'); return; }
-    clearInterval(teller);
-    stuurFoto('zoek', curZoek);
-    midden('<div class="big">✓</div><div class="klein">Verstuurd: ' + esc(curZoek) + '</div><div>Kevin kijkt ernaar</div>', 7500);
-  }, 1000);
+async function toon(i){
+  const item = zoekItems[i];
+  if (zoekVerstuurd[item]) return;
+  const url = await neemFoto();
+  if (!url) return;
+  zoekVerstuurd[item] = true; delete zoekStatus[item]; mijnFotos[item] = url; renderZoek();   // één foto per voorwerp
+  send({t:'zoek-toon', naam: item});
+  send({t:'foto', type: 'zoek', label: item, url});
+  $('znote').textContent = 'Foto verstuurd! Kevin kijkt ernaar.';
 }
 
 /* ===== 3. Fles en pan ===== */
@@ -513,42 +497,95 @@ function muziek(){
   $('fp-muziek').textContent = '🔇 Muziek uit';
 }
 
-/* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
-let opdrachtTekst = '';
-function opdrachtFoto(){
-  if (!$('opvid').videoWidth){ $('onote').textContent = 'Camera is nog niet klaar. Wacht even en probeer opnieuw.'; return; }
-  const tekst = opdrachtTekst;
-  $('opknop').disabled = true;
-  let n = 3;
-  midden('<div class="big">' + n + '</div><div class="klein">' + esc(tekst) + '</div>');
-  const teller = setInterval(() => {
-    n--;
-    if (n > 0){ midden('<div class="big">' + n + '</div><div class="klein">' + esc(tekst) + '</div>'); return; }
-    clearInterval(teller);
-    stuurFoto('opdracht', tekst);
-    midden('<div class="big">✓</div><div class="klein">Verstuurd</div><div>Kevin kijkt ernaar</div>', 7500);
-  }, 1000);
-}
-function stuurFoto(type, label){
-  if (type === 'zoek' && !label){ $('znote').textContent = 'Kies eerst een voorwerp met "Ik toon het".'; return; }
-  const vid = type === 'zoek' ? $('zoekvid') : $('opvid');
-  const noteEl = type === 'zoek' ? $('znote') : $('onote');
-  if (!vid.videoWidth){ noteEl.textContent = 'Camera is nog niet klaar.'; return; }
-  const c = document.createElement('canvas');
-  const schaal = Math.min(1, 640 / vid.videoWidth);
-  c.width = Math.round(vid.videoWidth * schaal); c.height = Math.round(vid.videoHeight * schaal);
-  const ctx = c.getContext('2d');
-  ctx.drawImage(vid, 0, 0, c.width, c.height);
-  noteEl.textContent = 'Foto wordt verstuurd…';
-  try {
-    const data = c.toDataURL('image/jpeg', 0.6);
-    send({t:'foto', type, label: label || 'geen', url: data});
-    noteEl.textContent = 'Verstuurd! Kevin kijkt ernaar.';
-  } catch(e){
-    noteEl.textContent = 'Versturen mislukt, probeer opnieuw.';
-  }
+function fotoAfgekeurd(wat, url){
+  const oud = document.getElementById('afgekeurd'); if (oud) oud.remove();
+  const d = document.createElement('div');
+  d.id = 'afgekeurd';
+  d.style.cssText = 'position:fixed;inset:0;z-index:1001;background:rgba(120,20,25,.95);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px';
+  d.innerHTML = '<div style="font-size:30px;font-weight:800">❌ Foto niet goed!</div><div style="font-size:20px">' + esc(wat) + '</div>'
+    + (url ? '<img src="' + esc(url) + '" alt="" style="max-width:90%;max-height:45vh;border-radius:12px">' : '')
+    + '<button class="gold" style="font-size:20px;padding:14px 24px">Opnieuw proberen</button>';
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+  if (navigator.vibrate) navigator.vibrate(300);
 }
 
+/* ===== Foto's naar Kevin (camera-beeld + filter wordt meegestuurd) ===== */
+let opdrachtTekst = '';
+async function opdrachtFoto(){
+  const tekst = opdrachtTekst;
+  const url = await neemFoto();
+  if (!url) return;
+  $('opknop').disabled = true; mijnFotos['opdracht'] = url;
+  send({t:'foto', type: 'opdracht', label: tekst, url});
+  $('onote').textContent = 'Foto verstuurd! Kevin kijkt ernaar.';
+}
+
+/* ===== Camera (zelfde als bij de gasten) ===== */
+function verklein(file){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, 640 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL('image/jpeg', 0.6));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+let camStream = null, camKlaar = null;
+function sluitCam(resultaat){
+  if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const d = document.getElementById('cam'); if (d) d.remove();
+  const k = camKlaar; camKlaar = null; if (k) k(resultaat || null);
+}
+function cameraApp(){   // noodoplossing als de camera in de pagina niet mag
+  return new Promise(res => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.capture = 'environment';
+    input.onchange = async () => { const f = input.files[0]; try { res(f ? await verklein(f) : null); } catch(e){ res(null); } };
+    input.click();
+  });
+}
+async function neemFoto(){
+  sluitCam();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return cameraApp();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false}); }
+  catch(e){ return cameraApp(); }
+  camStream = stream;
+  const d = document.createElement('div');
+  d.id = 'cam';
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px';
+  d.innerHTML = '<video playsinline muted autoplay style="width:100%;max-height:75vh;object-fit:contain"></video>'
+    + '<button class="gold" id="cam-neem" style="font-size:22px;padding:16px 28px">📸 Neem foto</button>'
+    + '<button id="cam-weg">Annuleer</button><button id="cam-draai">🔄 Andere camera</button>';
+  document.body.appendChild(d);
+  const vid = d.querySelector('video'); vid.srcObject = stream; vid.play().catch(() => {});
+  let kant = 'environment';
+  return new Promise(res => {
+    camKlaar = res;
+    d.querySelector('#cam-weg').onclick = () => sluitCam();
+    d.querySelector('#cam-draai').onclick = async () => {
+      kant = kant === 'environment' ? 'user' : 'environment';
+      camStream.getTracks().forEach(t => t.stop());
+      try { camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode: kant}, audio:false}); vid.srcObject = camStream; }
+      catch(e){ sluitCam(); }
+    };
+    d.querySelector('#cam-neem').onclick = () => {
+      if (!vid.videoWidth) return;
+      const r = Math.min(1, 640 / Math.max(vid.videoWidth, vid.videoHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(vid.videoWidth * r); c.height = Math.round(vid.videoHeight * r);
+      c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+      sluitCam(c.toDataURL('image/jpeg', 0.6));
+    };
+  });
+}
 /* ===== 4. Pamper-paniek ===== */
 /* Het pamperspel zelf zit in pamper.html; hier geven we alleen de berichten van de regie door */
 function naarPamper(bericht){ $('pamperframe').contentWindow.postMessage(bericht, location.origin); }
