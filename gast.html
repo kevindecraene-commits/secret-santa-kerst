@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:54</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 02:09</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -127,6 +127,7 @@ function toonGast(){
   $('v-login').classList.add('hide');
   $('v-gast').classList.remove('hide');
   $('hoi').textContent = 'Hoi ' + naam + '!';
+  setTimeout(camPopup, 0);
 }
 
 function laatZien(id){
@@ -151,6 +152,44 @@ async function camToestaan(){
 }
 camBox(CAM_KNOP);
 if (navigator.permissions) navigator.permissions.query({name:'camera'}).then(p => { if (p.state === 'granted') camBox(CAM_OK); }).catch(() => {});
+
+/* ===== Pop-up: camera instellen ===== */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+function camStappen(naamFout){
+  if (naamFout === 'NotReadableError') return 'De camera is al in gebruik. Sluit andere apps en tabbladen en probeer opnieuw.';
+  const inApp = /FBAN|FBAV|Instagram|Messenger|WhatsApp|; wv\)/.test(navigator.userAgent) || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (inApp) return 'Je zit in een app-browser. Open de link in <b>' + (IOS ? 'Safari' : 'Chrome') + '</b>.';
+  return IOS
+    ? '1. Tik op het menu naast het adres → <b>Website-instellingen</b> → <b>Camera</b> → <b>Sta toe</b>.<br>2. Werkt het niet: Instellingen → Apps → <b>Safari</b> → <b>Camera</b> → Sta toe.<br>3. Vernieuw de pagina.'
+    : '1. Tik op het icoontje links van het adres → <b>Machtigingen</b> → <b>Camera</b> → <b>Toestaan</b>.<br>2. Werkt het niet: Instellingen → Apps → <b>Chrome</b> → <b>Machtigingen</b> → <b>Camera</b> → Toestaan.<br>3. Vernieuw de pagina.';
+}
+function camPopupWeg(){ const d = document.getElementById('campop'); if (d) d.remove(); }
+function camPopupToon(fout){
+  camPopupWeg();
+  const d = document.createElement('div');
+  d.id = 'campop';
+  d.style.cssText = 'position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+  d.innerHTML = '<div style="background:#fbf6ec;color:#2a2420;border-radius:18px;padding:20px;max-width:420px;text-align:center;line-height:1.5">'
+    + '<div style="font-size:44px">📷</div><div style="font-size:22px;font-weight:800;margin-bottom:8px">' + (fout ? 'Camera nog niet toegestaan' : 'Zet je camera klaar') + '</div>'
+    + (fout ? '<div style="text-align:left">' + camStappen(fout) + '</div><div style="font-size:12px;opacity:.5">' + fout + '</div>'
+            : '<div>Voor de foto-opdrachten is je camera nodig. Tik op de knop en kies daarna <b>Toestaan</b>.</div>')
+    + '<button class="gold" id="campop-ja" style="font-size:19px;padding:14px 22px;margin-top:12px">' + (fout ? 'Probeer opnieuw' : 'Camera toestaan') + '</button><br>'
+    + '<button id="campop-nee" style="background:none;color:#7a6f66;text-decoration:underline;font-size:15px">Later</button></div>';
+  document.body.appendChild(d);
+  d.querySelector('#campop-nee').onclick = camPopupWeg;
+  d.querySelector('#campop-ja').onclick = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+      s.getTracks().forEach(t => t.stop());
+      camBox(CAM_OK); camPopupWeg();
+    } catch(e){ camPopupToon((e && e.name) || 'Fout'); }
+  };
+}
+// enkel tonen als de camera nog niet mag
+function camPopup(){
+  if (!(navigator.permissions && navigator.permissions.query)) return camPopupToon();
+  navigator.permissions.query({name:'camera'}).then(p => { if (p.state !== 'granted') camPopupToon(); }).catch(() => camPopupToon());
+}
 
 /* ===== Berichten van Kevin ===== */
 DB.ref(TOPIC_GAST).orderByChild('ts').startAt(START).on('child_added', snap => {
