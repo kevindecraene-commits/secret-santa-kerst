@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:30</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:38</div>
 <div id="midden"></div>
 <div id="helper"></div>
 
@@ -73,9 +73,7 @@
 <div class="view" id="v-broodje-uitleg">
   <h1>1. Broodjesrush</h1>
   <div class="card" style="font-size:17px;line-height:1.5">
-    <p style="margin-top:0"><b>Wat is de bedoeling?</b><br>Je staat achter de toonbank. Maak minstens <b>5 goede broodjes</b>.</p>
-    <p>1. Lees de bestelling.<br>2. Tik de ingrediënten aan in <b>exact die volgorde</b>, van onder naar boven.<br>3. Klaar? Tik op <b>Broodje klaar</b>. Meteen komt de volgende bestelling.</p>
-    <p id="uitleg-helper"></p>
+    <div id="uitleg-broodje"></div>
     <p style="margin-bottom:0">Een fout broodje telt niet mee. De tijd start pas als je op de knop hieronder tikt.</p>
   </div>
   <button class="gold" onclick="broodjeBeginnen()">Start de opdracht</button>
@@ -213,6 +211,7 @@ function onRegie(m){
       break;
     case 'solo':
       helpt = ''; $('helper').style.display = 'none'; naarPamper({t:'solo'});
+      broodjeUitleg();
       if (order.length) renderBroodje();
       break;
     case 'zoek-wacht': zoekWacht(m.sec); break;
@@ -271,7 +270,7 @@ function zoekWacht(sec){
 function start(m){
   helpt = m.helper || '';
   lotTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); lotTimers = []; middenWeg();
-  $('uitleg-helper').innerHTML = helpt ? '🤝 <b>' + esc(helpt) + '</b> ziet de bestelling op zijn telefoon. Jij niet: vraag het!' : '';
+  broodjeUitleg();
   switch (m.o){
     case 'broodje': broodjesKlaar = 0; show('broodje-uitleg'); break;
     case 'zoek':
@@ -379,6 +378,15 @@ function broodjeSVG(list){
     + `<rect x="34" y="288" width="232" height="26" rx="10" fill="#D9A05B"/></svg>`;
 }
 function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function broodjeUitleg(){
+  const h = esc(helpt);
+  $('uitleg-broodje').innerHTML = helpt
+    ? '<p style="margin-top:0"><b>Jullie werken samen!</b><br>Jij en <b>' + h + '</b> staan achter de toonbank. Samen maken jullie minstens <b>5 goede broodjes</b>.</p>'
+      + '<p>👀 <b>' + h + '</b> ziet de bestelling op zijn telefoon en zegt ze laag per laag.<br>✋ <b>Jij</b> ziet de bestelling niet. Jij tikt de ingrediënten aan in die volgorde, van onder naar boven.</p>'
+      + '<p>Klaar? Tik op <b>Broodje klaar</b>. Meteen komt de volgende bestelling.</p>'
+    : '<p style="margin-top:0"><b>Wat is de bedoeling?</b><br>Je staat achter de toonbank. Maak minstens <b>5 goede broodjes</b>.</p>'
+      + '<p>1. Lees de bestelling.<br>2. Tik de ingrediënten aan in <b>exact die volgorde</b>, van onder naar boven.<br>3. Klaar? Tik op <b>Broodje klaar</b>.</p>';
+}
 function broodjeBeginnen(){
   if (huidigScherm !== 'broodje-uitleg') return;   // geen dubbele start bij twee keer tikken
   show('broodje');

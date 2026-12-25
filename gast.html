@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:30</div>
+<div id="versie" style="position:fixed;right:4px;bottom:2px;z-index:1000;font:11px system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 6px;pointer-events:none">versie 25-12 · 01:38</div>
 <div id="lot"></div>
 <div class="wrap">
 
@@ -178,7 +178,7 @@ function toonTaak(m){
   const knop = (tekst, actie) => `<button class="gold" onclick="${actie}">${tekst}</button>`;
   const uitleg = t => `<p style="font-size:17px;font-weight:700">${t}</p>`;
   let h = '';
-  if (m.taak === 'broodje') h = uitleg('Alleen jij ziet de bestelling. Roep de lagen één voor één door naar Kelly, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
+  if (m.taak === 'broodje') h = uitleg('Jullie werken samen! Jij leest de bestelling, Kelly maakt het broodje. Samen minstens 5 goede broodjes.<br>Alleen jij ziet de bestelling: zeg de lagen één voor één, te beginnen bij 1.') + '<div id="h-bestelling"></div>';
   if (m.taak === 'zoek') h = uitleg('Zoek mee! Vind je iets, neem er zelf een foto van.') + (m.items || []).map((it, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(it)}</span><span id="h-zoek-${i}">${knop('📷 Foto', 'helperFoto(\'zoek\',' + i + ')')}</span></div>`).join('');
   if (m.taak === 'bekken') h = uitleg('Fles en pan! Jij krijgt het deksel of vergiet. Blinddoek om en weer de fles van Kelly af. Raakt ze jou 5 keer, dan haalt ze de opdracht.') + '<div class="big" id="h-raak">0 / 5</div>';
   if (m.taak === 'pamper') h = uitleg('Jij bent de aangever. Geef iets pas als Kelly erom vraagt.') + [['doekje','🧻 Doekje'],['luier','🧷 Schone luier'],['talk','🧴 Talk']].map(([w, t]) => `<button class="gold" id="geef-${w}" onclick="geef('${w}')">${t}</button>`).join('');
